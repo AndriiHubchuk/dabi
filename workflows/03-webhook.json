@@ -40,6 +40,12 @@
               "name": "event_path",
               "value": "/bridge_owner/files/Bridge Lab/sales.xlsx",
               "type": "string"
+            },
+            {
+              "id": "420fe8a7-b7fe-407f-b3f8-0bed53e74a93",
+              "name": "target_table",
+              "value": "orders",
+              "type": "string"
             }
           ]
         },
@@ -101,7 +107,8 @@
           "mappingMode": "defineBelow",
           "value": {
             "trigger_name": "={{ $json.trigger_name }}",
-            "source_path": "={{ $json.source_path }}"
+            "source_path": "={{ $json.source_path }}",
+            "target_table": "={{ $json.target_table }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -117,6 +124,15 @@
             {
               "id": "source_path",
               "displayName": "source_path",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": false,
+              "type": "string"
+            },
+            {
+              "id": "target_table",
+              "displayName": "target_table",
               "required": true,
               "defaultMatch": false,
               "display": true,

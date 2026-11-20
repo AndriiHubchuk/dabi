@@ -12,6 +12,10 @@
             {
               "name": "source_path",
               "type": "string"
+            },
+            {
+              "name": "target_table",
+              "type": "string"
             }
           ]
         }
@@ -29,8 +33,10 @@
       "parameters": {
         "resource": "database",
         "operation": "executeQuery",
-        "query": "SELECT revision::text, source_path, file_version, row_count FROM analytics.snapshot WHERE singleton",
-        "options": {}
+        "query": "SELECT COALESCE(s.revision, 0)::text AS revision, s.source_path, s.file_version, COALESCE(s.row_count, 0) AS row_count FROM (VALUES ($1::text)) AS target(table_name) LEFT JOIN data.snapshot AS s USING (table_name)",
+        "options": {
+          "queryReplacement": "={{ [$json.target_table] }}"
+        }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
@@ -153,7 +159,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const { trigger_name, source_path, file_version, revision } = $('Identify Download').first().json;\nconst [headers = [], ...sheetRows] = $input.all().map(item => item.json.row);\nconst columns = ['order_id', 'customer_name', 'order_date', 'amount'];\nconst indices = columns.map(column => {\n  if (headers.filter(value => value === column).length !== 1) {\n    throw new Error('Orders must contain exactly one ' + column + ' header');\n  }\n  return headers.indexOf(column);\n});\n\nconst seen = new Set();\nconst rows = [];\nfor (const [index, row] of sheetRows.entries()) {\n  if (row.every(value => value === '' || value == null)) continue;\n  const [order_id, customer_name, date, amount] = indices.map(column => row[column]);\n  const fail = field => { throw new Error('Orders row ' + (index + 2) + ': invalid ' + field); };\n\n  if (!Number.isInteger(order_id) || order_id < 1 || order_id > 2147483647) fail('order_id');\n  if (seen.has(order_id)) throw new Error('Orders row ' + (index + 2) + ': duplicate order_id ' + order_id);\n  if (typeof customer_name !== 'string' || !customer_name.trim() || customer_name.includes('\\u0000')) {\n    fail('customer_name');\n  }\n  const order_date = typeof date === 'string' ? date.replace(/T00:00:00\\.000Z$/, '') : '';\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(order_date) || order_date.startsWith('0000')) fail('order_date');\n  const parsed = new Date(order_date + 'T00:00:00Z');\n  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== order_date) fail('order_date');\n  if (typeof amount !== 'number' || !/^-?\\d{1,10}(\\.\\d{1,2})?$/.test(String(amount))) fail('amount');\n\n  seen.add(order_id);\n  rows.push({ order_id, customer_name: customer_name.trim(), order_date, amount });\n}\nreturn [{ json: { trigger_name, source_path, file_version, revision, rows } }];"
+        "jsCode": "const { trigger_name, source_path, file_version, revision } = $('Identify Download').first().json;\nconst [headers = [], ...sheetRows] = $input.all().map(item => item.json.row);\nconst columns = ['order_id', 'customer_name', 'order_date', 'amount'];\nconst indices = columns.map(column => {\n  if (headers.filter(value => value === column).length !== 1) {\n    throw new Error('Orders must contain exactly one ' + column + ' header');\n  }\n  return headers.indexOf(column);\n});\n\nconst seen = new Set();\nconst rows = [];\nfor (const [index, row] of sheetRows.entries()) {\n  if (row.every(value => value === '' || value == null)) continue;\n  const [order_id, customer_name, date, amount] = indices.map(column => row[column]);\n  const fail = field => { throw new Error('Orders row ' + (index + 2) + ': invalid ' + field); };\n\n  if (!Number.isInteger(order_id) || order_id < 1 || order_id > 2147483647) fail('order_id');\n  if (seen.has(order_id)) throw new Error('Orders row ' + (index + 2) + ': duplicate order_id ' + order_id);\n  if (typeof customer_name !== 'string' || !customer_name.trim() || customer_name.includes('\\u0000')) {\n    fail('customer_name');\n  }\n  const order_date = typeof date === 'string' ? date.replace(/T00:00:00\\.000Z$/, '') : '';\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(order_date) || order_date.startsWith('0000')) fail('order_date');\n  const parsed = new Date(order_date + 'T00:00:00Z');\n  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== order_date) fail('order_date');\n  if (typeof amount !== 'number' || !/^-?\\d{1,10}(\\.\\d{1,2})?$/.test(String(amount))) fail('amount');\n\n  seen.add(order_id);\n  rows.push({ order_id, customer_name: customer_name.trim(), order_date, amount });\n}\nconst target_table = $('Import Request').first().json.target_table;\nconst types = { order_id: 'integer', customer_name: 'text', order_date: 'date', amount: 'numeric' };\nreturn [{ json: { target_table, payload: { trigger_name, source_path, file_version, revision, columns: types, rows } } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -168,9 +174,9 @@
       "parameters": {
         "resource": "database",
         "operation": "executeQuery",
-        "query": "SELECT * FROM analytics.publish_snapshot($1::jsonb)",
+        "query": "SELECT * FROM data.publish_snapshot($1::text, $2::jsonb)",
         "options": {
-          "queryReplacement": "={{ [JSON.stringify($json)] }}"
+          "queryReplacement": "={{ [$json.target_table, JSON.stringify($json.payload)] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",

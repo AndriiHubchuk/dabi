@@ -58,7 +58,7 @@ services:
       - postgres_state:/var/lib/postgresql
       - ./postgres/01-analytics.sql:/docker-entrypoint-initdb.d/01-analytics.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -Atqc 'SELECT 1 FROM analytics.snapshot WHERE singleton' | grep -qx 1"]
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -Atqc \"SELECT to_regprocedure('data.publish_snapshot(text,jsonb)') IS NOT NULL\" | grep -qx t"]
       interval: 5s
       timeout: 5s
       retries: 20

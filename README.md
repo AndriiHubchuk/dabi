@@ -68,13 +68,13 @@ The WebDAV check runs inside the n8n container. It expects `PROPFIND 207` with t
 
 Each trigger has a **Configure Source** node. Set `source_path` to the reader's WebDAV path, with URL-encoded path segments, for example `/remote.php/dav/files/bridge_reader/Bridge%20Lab/sales.xlsx`. The webhook also needs `event_path`, the owner's literal file path, for example `/bridge_owner/files/Bridge Lab/sales.xlsx`. Use the same owner path in the Nextcloud listener registration (`-OwnerPath`). To test a custom reader path, pass `-Reader` and `-DavPath` to `Test-WebDav.ps1`. Edit and republish the workflow to change files. [Nextcloud WebDAV operations](https://docs.nextcloud.com/server/stable/developer_manual/client_apis/WebDAV/basic.html)
 
-Both triggers publish to the same `analytics.orders` snapshot. Give them the same `source_path` when they should monitor the same workbook. If they use different workbooks, the last successful import replaces the table.
+Set `target_table` in **Configure Source**. The sample workflows default to `orders`. Assign a different target table to each independent file. Triggers with the same target table replace the same snapshot.
 
 ## Import and publish the n8n workflows
 
 1. Open n8n and create the initial n8n owner account. Then import the three committed workflows with `docker compose exec n8n n8n import:workflow --separate --input=/workflows`. Refresh the editor. Use the CLI import on the initial installation because the exports contain stable workflow IDs.
 2. Open **Bridge - Shared Import**. In **Download Workbook**, create a **Basic Auth** credential with username `bridge_reader` and its Nextcloud app password. In **Read Published Revision**, create a **Postgres** credential with host `postgres`, port `5432`, database `ANALYTICS_DB` (default `analytics`), user `bridge_writer`, and password `ANALYTICS_WRITER_PASSWORD`. Use SSL **Disable** for the internal lab. Select the same credential in **Publish Snapshot**.
-3. Save and publish **Bridge - Shared Import** before publishing either trigger. In each trigger workflow's **Run Shared Import** node, confirm it selects **Bridge - Shared Import**, maps `trigger_name` and `source_path`, and waits for completion. Reselect the sub-workflow if the editor requires it.
+3. Save and publish **Bridge - Shared Import** before publishing either trigger. In each trigger workflow's **Run Shared Import** node, confirm it selects **Bridge - Shared Import**, maps `trigger_name`, `source_path`, and `target_table`, and waits for completion. Reselect the sub-workflow if the editor requires it.
 4. Publish **Bridge - Schedule**. The default interval is one minute. Change the interval in **Every Minute** and republish to apply it. `WORKFLOW_TIMEZONE` sets the instance default timezone.
 5. Open **Executions**, wait for a successful scheduled run, and inspect **Run Shared Import**. It returns `trigger_name`, `file_version`, `status`, and `row_count`. Expect `published` with two rows, then `unchanged` with two rows on the next execution. Failed executions show the failing node and retain the results of completed stages. With a failed download, no downloaded file version exists.
 
@@ -82,7 +82,25 @@ The HTTP request fetches the configured file with the reader credential. The imp
 
 For an existing installation, unpublish the old triggers and import the updated JSON into new drafts in the editor. Reuse your existing credentials, select the updated shared import in both caller nodes, and publish the shared import before publishing the triggers. Keep the existing webhook URL and listener registrations if the owner path stays the same. Run `docker compose up -d` after switching the workflows to apply the updated container configuration.
 
-n8n queues production executions one at a time and each parent waits for its shared import to finish. PostgreSQL locks the singleton snapshot row, checks the revision read before downloading, and replaces the orders and provenance in one transaction. A manual execution that loses a revision race returns `stale`. Start a fresh execution to read the current file again. A failed download, validation, or SQL transaction leaves the previous snapshot queryable. [n8n concurrency control](https://docs.n8n.io/hosting/scaling/concurrency-control/)
+n8n queues production executions one at a time and each parent waits for its shared import to finish. PostgreSQL locks the snapshot row for the target table, checks the revision read before downloading, and replaces the rows and provenance in one transaction. A manual execution that loses a revision race returns `stale`. Start a fresh execution to read the current file again. A failed download, validation, or SQL transaction leaves the previous snapshot queryable. [n8n concurrency control](https://docs.n8n.io/hosting/scaling/concurrency-control/)
+
+## Import other datasets
+
+A fresh PostgreSQL volume creates the `data` schema, `data.snapshot`, and `data.publish_snapshot(text, jsonb)`. Each destination table is created on its first successful import. Use lowercase ASCII letters, digits, and underscores in table names, starting with a letter or underscore. The name `snapshot` is reserved.
+
+```sql
+SELECT * FROM data.publish_snapshot('inventory',
+  '[{"sku":"A1","quantity":12,"available":true}]'::jsonb);
+
+SELECT * FROM data.publish_snapshot('shipments',
+  '{"columns":{"shipped_on":"date","quantity":"integer"},
+    "rows":[{"shipped_on":"2026-01-07","quantity":12}],
+    "source_path":"shipments.xlsx","file_version":"sha256:example"}'::jsonb);
+```
+
+The function infers columns from the full batch. JSON numbers become `numeric`, strings become `text`, booleans become `boolean`, and nested or mixed values become `jsonb`. Missing cells become SQL NULL. Use `columns` to specify types when needed, including for an empty first import. An empty array clears an existing table while keeping its column types. The sample n8n workflow still validates the `Orders` layout. For other layouts, map your parsed rows to a JSON array and pass the table name and JSON as separate query parameters.
+
+With the same column names and types, the function replaces every row in the existing table. A changed column map triggers a rebuild. PostgreSQL rejects a rebuild if another database object depends on the table. `data.snapshot` stores the latest source path, file version, revision, row count, and publication time per table. The imported rows live in the destination tables.
 
 ## Register and test the Nextcloud webhook
 
@@ -118,12 +136,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Invoke-NextcloudWebh
 
 ## Query the data in Metabase
 
-1. Open Metabase and create the initial Metabase admin account. Add a **PostgreSQL** data source with host `postgres`, port `5432`, database `ANALYTICS_DB`, user `bridge_reader`, password `ANALYTICS_READER_PASSWORD`, and SSL disabled. If selecting schemas to sync, include `analytics`.
+1. Open Metabase and create the initial Metabase admin account. Add a **PostgreSQL** data source with host `postgres`, port `5432`, database `ANALYTICS_DB`, user `bridge_reader`, password `ANALYTICS_READER_PASSWORD`, and SSL disabled. If selecting schemas to sync, include `data`.
 2. Choose **New → SQL query**, select the analytics database, and save the following as **Published sales orders** with a table visualization.
 
 ```sql
 SELECT order_id, customer_name, order_date, amount
-FROM analytics.orders
+FROM data.orders
 ORDER BY order_id;
 ```
 
@@ -137,17 +155,17 @@ ORDER BY order_id;
 After the webhook publishes v2, refresh the question. Order 1002 should be absent. Use the following SQL to check provenance, identity, and denial of writes. Run the final statement separately. Its false predicate keeps the probe from modifying any row even if permissions were configured incorrectly.
 
 ```sql
-SELECT revision, source_path, file_version, trigger_name, row_count, published_at
-FROM analytics.snapshot;
+SELECT table_name, revision, source_path, file_version, trigger_name, row_count, published_at
+FROM data.snapshot;
 
 SELECT current_user; -- Expect bridge_reader
-UPDATE analytics.orders SET amount = amount WHERE false; -- Expect permission denied
+UPDATE data.orders SET amount = amount WHERE false; -- Expect permission denied
 ```
 
 ## Finish the acceptance checks
 
 - Overwrite with `fixtures/invalid/sales.xlsx`. Its header is `total` in place of `amount`. Confirm the validation error in n8n, then refresh the question and verify v2 rows and provenance remain available.
-- Restore v2 and send two authenticated deliveries in quick succession, or enable the schedule and upload while it is due. Compare execution results and the single snapshot row. After the new version publishes, repeated imports should be `unchanged` and leave its revision unchanged.
+- Restore v2 and send two authenticated deliveries in quick succession, or enable the schedule and upload while it is due. Compare execution results and the snapshot row for `orders`. After the new version publishes, repeated imports should be `unchanged` and leave its revision unchanged.
 - Run `docker compose restart`. Once healthy, check that the Nextcloud files, published workflows, saved Metabase question, and PostgreSQL snapshot survived. The separate volume mounts can be checked in `docker compose config`. In PostgreSQL, `SELECT datname FROM pg_database WHERE NOT datistemplate;` should show `analytics` and PostgreSQL's built-in `postgres` maintenance database.
 
 ## Troubleshooting

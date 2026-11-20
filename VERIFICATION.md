@@ -1,5 +1,11 @@
 # Verification record
 
+## Generic PostgreSQL import
+
+Verified on a fresh, isolated `postgres:19.0-trixie` container using the updated initialization SQL. The smoke checks created independent `orders`, `stock`, and empty typed `report` tables, replaced rows, rebuilt a table after its columns changed, rejected a stale revision, and verified that a failed rebuild restored the previous rows. The Metabase role could read the imported tables and had no UPDATE privilege. Compose configuration and the updated workflow mappings were checked locally. The full browser and n8n exercise below records the previous fixed-table implementation.
+
+## Original integration lab
+
 Docker Desktop with Linux containers and Docker Compose v5.6.1, 2026-11-20. The Docker engine was initially stopped and required execution outside the workspace sandbox. The checks below ran after it started.
 
 | Check or command | Observed result |

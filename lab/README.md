@@ -2,6 +2,8 @@
 
 Nextcloud stores an Excel workbook. n8n imports its `Orders` sheet as a complete snapshot into PostgreSQL. Metabase reads the published orders.
 
+The lab adds Nextcloud to the shared stack. Its image extends `nextcloud:35.0.3-apache` to run the bundled five-minute crontab alongside Apache. [Official image manifest](https://github.com/docker-library/official-images/blob/master/library/nextcloud) · [Server release](https://github.com/nextcloud-releases/server/releases/tag/v35.0.3)
+
 ## Prerequisites
 
 Use Docker with Linux containers, Docker Compose v2 or later, a browser, and PowerShell (Windows PowerShell 5.1 or PowerShell 7). Run the commands below from the repository root unless a step changes directories. See the [project README](../README.md) for the reusable deployment. With PowerShell 7, use `pwsh` to launch the scripts.
@@ -35,7 +37,7 @@ To start with fresh volumes when an earlier lab stack already exists, set `COMPO
 | Metabase | `http://localhost:3000` | `http://metabase:3000` | `metabase_state` contains the embedded H2 app store with saved questions and data source configuration under `/metabase-data` |
 | PostgreSQL | Internal only | `postgres:5432` | `postgres_state` contains the analytics cluster under `/var/lib/postgresql` |
 
-This lab uses its own Compose project and named volumes. It uses the same host ports as the root deployment by default. Stop the root stack or change the three ports in the lab `.env` before running both. H2 and SQLite are used for this local lab. Use `Invoke-LabCompose stop` and `Invoke-LabCompose up -d` to stop and resume. `Invoke-LabCompose down` removes the containers and network and preserves the named volumes. **Destructive reset:** `Invoke-LabCompose down --volumes` deletes all application and analytics state.
+This lab uses its own Compose project and named volumes. The n8n and Metabase host ports match the root deployment by default. Stop the root stack or change those two ports in the lab `.env` before running both. H2 and SQLite are used for this local lab. Use `Invoke-LabCompose stop` and `Invoke-LabCompose up -d` to stop and resume. `Invoke-LabCompose down` removes the containers and network and preserves the named volumes. **Destructive reset:** `Invoke-LabCompose down --volumes` deletes all application and analytics state.
 
 ## Prepare Nextcloud and the fixtures
 

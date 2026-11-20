@@ -26,6 +26,12 @@
         "assignments": {
           "assignments": [
             {
+              "id": "7fa002f6-f515-49fd-8777-1df34adea37c",
+              "name": "file_name",
+              "value": "sales.xlsx",
+              "type": "string"
+            },
+            {
               "id": "8938d5f0-71e6-478e-9cca-000000000011",
               "name": "trigger_name",
               "value": "schedule",
@@ -33,8 +39,8 @@
             },
             {
               "id": "8938d5f0-71e6-478e-9cca-000000000012",
-              "name": "source_path",
-              "value": "/remote.php/dav/files/bridge_reader/Bridge%20Lab/sales.xlsx",
+              "name": "source_folder",
+              "value": "/remote.php/dav/files/bridge_reader/Bridge%20Lab",
               "type": "string"
             },
             {
@@ -69,7 +75,7 @@
           "mappingMode": "defineBelow",
           "value": {
             "trigger_name": "={{ $json.trigger_name }}",
-            "source_path": "={{ $json.source_path }}",
+            "source_path": "={{ $json.source_folder + '/' + encodeURIComponent($json.file_name) }}",
             "target_table": "={{ $json.target_table }}"
           },
           "matchingColumns": [],

@@ -35,5 +35,7 @@ async function request(url, method, status, extra = {}) {
   await request(file, 'PUT', 403, { body: bytes });
 })().catch(error => { console.error(error.message); process.exitCode = 1; });
 '@
-$basic | docker compose exec -T n8n node -e $check -- $DavPath
+$lab = Split-Path -Parent $PSScriptRoot
+$root = Split-Path -Parent $lab
+$basic | docker compose --env-file (Join-Path $lab '.env') -f (Join-Path $root 'compose.yaml') -f (Join-Path $lab 'compose.yaml') exec -T n8n node -e $check -- $DavPath
 if ($LASTEXITCODE -ne 0) { throw 'WebDAV access check failed.' }

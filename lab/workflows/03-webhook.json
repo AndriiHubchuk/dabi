@@ -24,6 +24,12 @@
         "assignments": {
           "assignments": [
             {
+              "id": "7fa002f6-f515-49fd-8777-1df34adea37c",
+              "name": "file_name",
+              "value": "sales.xlsx",
+              "type": "string"
+            },
+            {
               "id": "8938d5f0-71e6-478e-9cca-000000000011",
               "name": "trigger_name",
               "value": "webhook",
@@ -31,14 +37,14 @@
             },
             {
               "id": "8938d5f0-71e6-478e-9cca-000000000012",
-              "name": "source_path",
-              "value": "/remote.php/dav/files/bridge_reader/Bridge%20Lab/sales.xlsx",
+              "name": "source_folder",
+              "value": "/remote.php/dav/files/bridge_reader/Bridge%20Lab",
               "type": "string"
             },
             {
               "id": "8938d5f0-71e6-478e-9cca-000000000013",
-              "name": "event_path",
-              "value": "/bridge_owner/files/Bridge Lab/sales.xlsx",
+              "name": "event_folder",
+              "value": "/bridge_owner/files/Bridge Lab",
               "type": "string"
             },
             {
@@ -72,7 +78,7 @@
           "conditions": [
             {
               "id": "8938d5f1-71e6-478e-9cca-000000000014",
-              "leftValue": "={{ ['OCP\\\\Files\\\\Events\\\\Node\\\\NodeCreatedEvent', 'OCP\\\\Files\\\\Events\\\\Node\\\\NodeWrittenEvent'].includes($json.body?.event?.class) && $json.body?.event?.node?.path === $json.event_path || $json.body?.event?.class === 'OCP\\\\Files\\\\Events\\\\Node\\\\NodeRenamedEvent' && $json.body?.event?.target?.path === $json.event_path }}",
+              "leftValue": "={{ ['OCP\\\\Files\\\\Events\\\\Node\\\\NodeCreatedEvent', 'OCP\\\\Files\\\\Events\\\\Node\\\\NodeWrittenEvent'].includes($json.body?.event?.class) && $json.body?.event?.node?.path === ($json.event_folder + '/' + $json.file_name) || $json.body?.event?.class === 'OCP\\\\Files\\\\Events\\\\Node\\\\NodeRenamedEvent' && $json.body?.event?.target?.path === ($json.event_folder + '/' + $json.file_name) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -107,7 +113,7 @@
           "mappingMode": "defineBelow",
           "value": {
             "trigger_name": "={{ $json.trigger_name }}",
-            "source_path": "={{ $json.source_path }}",
+            "source_path": "={{ $json.source_folder + '/' + encodeURIComponent($json.file_name) }}",
             "target_table": "={{ $json.target_table }}"
           },
           "matchingColumns": [],

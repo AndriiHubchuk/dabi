@@ -15,7 +15,7 @@ $fixtures = [ordered]@{
     invalid = @(@('order_id', 'customer_name', 'order_date', 'total'), @(1001, 'Avery Lee', '2026-01-05', 155.00))
 }
 foreach ($version in $fixtures.Keys) {
-    $folder = Join-Path (Join-Path $PSScriptRoot '..\fixtures') $version
+    $folder = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'fixtures') $version
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
     $path = Join-Path $folder 'sales.xlsx'
     $rows = @($fixtures[$version])

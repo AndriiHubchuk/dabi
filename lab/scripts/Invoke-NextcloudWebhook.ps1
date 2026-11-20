@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory)] [ValidateSet('Register', 'Synthetic')] [string]$Action,
     [string]$NextcloudUrl = 'http://localhost:8080',
     [string]$N8nUrl = 'http://localhost:5678',
+    [ValidatePattern('^[a-zA-Z0-9_-]+$')] [string]$WebhookPath = 'source-bridge-sales',
     [string]$OwnerPath = '/bridge_owner/files/Bridge Lab/sales.xlsx',
     [string]$AdminUser = 'bridge_admin',
     [switch]$IgnoreFile
@@ -17,7 +18,7 @@ if ($Action -eq 'Synthetic') {
         user = @{ uid = 'synthetic'; displayName = 'Synthetic test' }
         time = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     } | ConvertTo-Json -Depth 5
-    Invoke-RestMethod -Method Post -Uri "$N8nUrl/webhook/source-bridge-sales" -Headers $header -ContentType 'application/json' -Body $body
+    Invoke-RestMethod -Method Post -Uri "$N8nUrl/webhook/$WebhookPath" -Headers $header -ContentType 'application/json' -Body $body
     return
 }
 
@@ -32,7 +33,7 @@ foreach ($kind in @('Created', 'Written', 'Renamed')) {
     $eventPathKey = if ($kind -eq 'Renamed') { 'event.target.path' } else { 'event.node.path' }
     $body = @{
         httpMethod = 'POST'
-        uri = 'http://n8n:5678/webhook/source-bridge-sales'
+        uri = "http://n8n:5678/webhook/$WebhookPath"
         event = "${prefix}${kind}Event"
         eventFilter = @{ $eventPathKey = $OwnerPath }
         headers = @{ 'Content-Type' = 'application/json' }

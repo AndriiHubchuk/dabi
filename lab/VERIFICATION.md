@@ -1,8 +1,12 @@
 # Verification record
 
-## Generic PostgreSQL import
+## Automatic n8n examples
 
-Verified on a fresh, isolated `postgres:19.0-trixie` container using the updated initialization SQL. The smoke checks created independent `orders`, `stock`, and empty typed `report` tables, replaced rows, rebuilt a table after its columns changed, rejected a stale revision, and verified that a failed rebuild restored the previous rows. The Metabase role could read the imported tables and had no UPDATE privilege. Compose configuration and the updated workflow mappings were checked locally. The full browser and n8n exercise below records the previous fixed-table implementation.
+Built the n8n image and started it in an isolated Docker container with fresh state. The three example workflows were visible to the newly created owner and were unpublished. Renamed the schedule workflow, restarted n8n, and confirmed the edit and all three workflow IDs persisted. Checked both Compose configurations and exercised the filename and target-table mappings with a filename containing spaces and a hash.
+
+## Repository layout
+
+Validated both Compose configurations and the mount from `lab/workflows/`. Regenerated all three workbooks under `lab/fixtures/` and checked the PowerShell scripts and workflow JSON. The browser and n8n checks below record the original layout and fixed-table implementation.
 
 ## Original integration lab
 

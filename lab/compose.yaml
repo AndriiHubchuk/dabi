@@ -1,0 +1,2 @@
+# Apply after the root Compose file. Relative paths are based on the root file.
+name: source-bridge-lab

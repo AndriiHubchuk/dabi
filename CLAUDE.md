@@ -69,4 +69,6 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 # Project context — source-bridge (read this before working)
 
-TODO
+Source Bridge collects data from any source supported by an n8n workflow and publishes it to PostgreSQL for analysis in Metabase. Each workflow handles source-specific retrieval, parsing, and validation. PostgreSQL tracks the latest published snapshot per destination table in the `data` schema.
+
+The root Compose file runs the shared services. Service-specific files live under `services/`. The examples in `lab/` demonstrate importing Excel files from Nextcloud and include sample workflows, a fixture generator, and a setup guide. n8n seeds the sample workflows once per state volume as unpublished workflows.

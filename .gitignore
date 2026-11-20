@@ -3,4 +3,4 @@
 !.env.example
 credentials/
 exports/
-fixtures/
+/lab/fixtures/

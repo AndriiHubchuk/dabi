@@ -1,3 +1,5 @@
+param([ValidatePattern('^[^<>:"/\\|?*\x00-\x1F]+\.xlsx$')] [string]$FileName = 'sales.xlsx')
+
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 
@@ -17,7 +19,7 @@ $fixtures = [ordered]@{
 foreach ($version in $fixtures.Keys) {
     $folder = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'fixtures') $version
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
-    $path = Join-Path $folder 'sales.xlsx'
+    $path = Join-Path $folder $FileName
     $rows = @($fixtures[$version])
     $xmlRows = for ($index = 0; $index -lt $rows.Count; $index++) {
         $number = $index + 1
@@ -47,5 +49,5 @@ foreach ($version in $fixtures.Keys) {
             }
         } finally { $archive.Dispose() }
     } finally { $stream.Dispose() }
-    Write-Host "Created fixtures/$version/sales.xlsx"
+    Write-Host "Created fixtures/$version/$FileName"
 }

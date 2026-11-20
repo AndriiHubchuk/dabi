@@ -12,7 +12,7 @@ $secret = [PSCredential]::new('webhook', (Read-Host 'Webhook header secret' -AsS
 $header = @{ 'X-Source-Bridge-Token' = $secret.GetNetworkCredential().Password }
 $prefix = 'OCP\Files\Events\Node\Node'
 if ($Action -eq 'Synthetic') {
-    $path = if ($IgnoreFile) { '/bridge_owner/files/unrelated.xlsx' } else { $OwnerPath }
+    $path = if ($IgnoreFile) { "$OwnerPath.ignored" } else { $OwnerPath }
     $body = @{
         event = @{ class = "${prefix}WrittenEvent"; node = @{ path = $path } }
         user = @{ uid = 'synthetic'; displayName = 'Synthetic test' }

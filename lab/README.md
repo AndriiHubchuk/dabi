@@ -6,13 +6,13 @@ The lab adds Nextcloud to the shared stack. Its image extends `nextcloud:35.0.3-
 
 ## Prerequisites
 
-Use Docker with Linux containers, Docker Compose v2 or later, a browser, and PowerShell (Windows PowerShell 5.1 or PowerShell 7). Run the commands below from the repository root unless a step changes directories. See the [project README](../README.md) for the reusable deployment. With PowerShell 7, use `pwsh` to launch the scripts.
+Use Docker with Linux containers, Docker Compose v2 or later, a browser, and PowerShell (Windows PowerShell 5.1 or PowerShell 7). Start in the repository root, then stay in `lab/` after the first command. See the [project README](../README.md) for the reusable deployment. With PowerShell 7, use `pwsh` to launch the scripts.
 
 ## Start and stop
 
 ```powershell
 Set-Location lab
-Copy-Item .env.example .env
+if (!(Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 function Invoke-LabCompose { docker compose --env-file .env -f ../compose.yaml -f compose.yaml @args }
 # Print a new random 32-byte hex value. Repeat independently for each secret.
 $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
@@ -28,7 +28,9 @@ Invoke-LabCompose ps
 
 Store the n8n encryption key with your local backups and retain it across restarts. Generate a separate value for the webhook header secret and enter it when prompted during credential setup and listener registration. Keep local credentials and any secret-bearing exports in ignored files. PostgreSQL initialization runs only on a fresh volume. Subsequent role password changes require changing the roles in PostgreSQL and updating the corresponding credentials in n8n and Metabase.
 
-To start with fresh volumes when an earlier lab stack already exists, set `COMPOSE_PROJECT_NAME=source-bridge-local` in `.env` before starting. Choose a project name that you have not used before.
+The PostgreSQL usernames come from `ANALYTICS_ADMIN_USER`, `ANALYTICS_WRITER_USER`, and `ANALYTICS_READER_USER`. The Nextcloud reader in the walkthrough is a separate account.
+
+The default project name is `source-bridge-lab`. To create a separate set of volumes, choose an unused `COMPOSE_PROJECT_NAME` in `.env` before startup. When opening a new PowerShell session, return to `lab/` and define `Invoke-LabCompose` again.
 
 | Service | Browser URL | Internal URL | Named volume and application state |
 | --- | --- | --- | --- |
@@ -44,7 +46,6 @@ This lab uses its own Compose project and named volumes. The n8n and Metabase ho
 1. Sign in to Nextcloud with `NEXTCLOUD_ADMIN_USER` and `NEXTCLOUD_ADMIN_PASSWORD` from `.env`. From the account menu, open **Accounts** and create two ordinary users, `bridge_owner` and `bridge_reader`.
 2. Sign in as `bridge_owner`. In **Files**, create a folder called `Bridge Lab`, share it with `bridge_reader`, and set its permissions to view only. Disable editing, creating, deleting, and resharing if shown separately.
 3. Sign in as `bridge_reader` in a separate browser profile, accept the share if prompted, and confirm that **Files** shows `Bridge Lab`. Under **Personal settings → Security → Devices & sessions**, create an app password named **Source Bridge WebDAV**. Use that password for the Basic Auth credential in n8n.
-4. Generate the fixtures and upload `fixtures/v1/sales.xlsx` through the owner's Files UI into `Bridge Lab`. Each fixture has the same upload filename. Use the overwrite option for later versions.
 
 If Nextcloud reports **Error while creating device token**, sign in again as `bridge_reader` in a private browser window. Use the reader's current Nextcloud login password if prompted to confirm. If the web form still fails, use Nextcloud's interactive CLI and copy the generated app password into n8n. [Nextcloud account and token commands](https://docs.nextcloud.com/server/stable/admin_manual/occ_users.html)
 
@@ -54,24 +55,29 @@ Invoke-LabCompose exec --user www-data nextcloud php occ user:auth-tokens:add --
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/New-Fixtures.ps1
+```
+
+Upload `fixtures/v1/sales.xlsx` to **Bridge Lab** through the owner's Files UI. Then verify the reader's access. All three fixtures use the same filename so later uploads can replace the file.
+
+```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Test-WebDav.ps1
 ```
 
 The WebDAV check runs inside the n8n container. It expects `PROPFIND 207` with the workbook listed, `GET 200` with an ETag or byte hash, and `PUT 403` when the reader tries to upload the same bytes to the existing workbook.
 
-Each trigger has a **Configure Source** node. Enter the plain filename in `file_name` and the destination table in `target_table`. The workflow URL-encodes the filename for the download. If the workbook is in another directory, update `source_folder` to the reader's URL-encoded WebDAV folder and, for the webhook, `event_folder` to the owner's literal folder. Enter both folder paths without a trailing slash. To test a custom reader path, pass `-Reader` and `-DavPath` to `Test-WebDav.ps1`. [Nextcloud WebDAV operations](https://docs.nextcloud.com/server/stable/developer_manual/client_apis/WebDAV/basic.html)
+Each trigger has a **Configure Source** node. Enter the plain filename in `file_name` and the destination table in `target_table`. The workflow URL-encodes the filename for the download. To generate fixtures with another name, pass `-FileName` to `New-Fixtures.ps1`. If the workbook is in another directory, update `source_folder` to the reader's URL-encoded WebDAV folder and, for the webhook, `event_folder` to the owner's literal folder. Enter both folder paths without a trailing slash. To test a custom reader path, pass `-Reader` and `-DavPath` to `Test-WebDav.ps1`. [Nextcloud WebDAV operations](https://docs.nextcloud.com/server/stable/developer_manual/client_apis/WebDAV/basic.html)
 
 Set `target_table` in **Configure Source**. The sample workflows default to `orders`. Assign a different target table to each independent file. Triggers with the same target table replace the same snapshot.
 
 ## Configure and publish the n8n workflows
 
 1. Open n8n and create the initial n8n owner account. The three **Bridge** workflows are already available as unpublished workflows. The startup import runs once for each n8n state volume and skips any existing workflow with the same ID.
-2. Open **Bridge - Shared Import**. In **Download Workbook**, create a **Basic Auth** credential with username `bridge_reader` and its Nextcloud app password. In **Read Published Revision**, create a **Postgres** credential with host `postgres`, port `5432`, database `ANALYTICS_DB` (default `analytics`), user `bridge_writer`, and password `ANALYTICS_WRITER_PASSWORD`. Use SSL **Disable** for the internal lab. Select the same credential in **Publish Snapshot**.
+2. Open **Bridge - Shared Import**. In **Download Workbook**, create a **Basic Auth** credential with username `bridge_reader` and its Nextcloud app password. In **Read Published Revision**, create a **Postgres** credential with host `postgres`, port `5432`, database `ANALYTICS_DB` (default `analytics`), user `ANALYTICS_WRITER_USER`, and password `ANALYTICS_WRITER_PASSWORD`. Use SSL **Disable** for the internal lab. Select the same credential in **Publish Snapshot**.
 3. Save and publish **Bridge - Shared Import** before publishing either trigger. In each trigger workflow's **Run Shared Import** node, confirm it selects **Bridge - Shared Import**, maps `trigger_name`, `source_path`, and `target_table`, and waits for completion. Reselect the sub-workflow if the editor requires it.
 4. Publish **Bridge - Schedule**. The default interval is one minute. Change the interval in **Every Minute** and republish to apply it. `WORKFLOW_TIMEZONE` sets the instance default timezone.
 5. Open **Executions**, wait for a successful scheduled run, and inspect **Run Shared Import**. It returns `trigger_name`, `file_version`, `status`, and `row_count`. Expect `published` with two rows, then `unchanged` with two rows on the next execution. Failed executions show the failing node and retain the results of completed stages. With a failed download, no downloaded file version exists.
 
-The HTTP request fetches the configured file with the reader credential. The import uses the ETag from that same GET, with a SHA-256 fallback. The **Orders** sheet must have exactly one of each required header. IDs are positive PostgreSQL integers and unique. Names must be nonempty text. For the demo, use ISO dates stored as Excel text (`YYYY-MM-DD`), and numeric amounts with up to two decimal places and ten integer digits. A valid header-only sheet represents an empty snapshot.
+The HTTP request fetches the configured file with the reader credential. The import uses the ETag from that same GET, with a SHA-256 fallback. The **Orders** sheet must have exactly one of each required header: `order_id`, `customer_name`, `order_date`, and `amount`. IDs are positive PostgreSQL integers and unique. Names must be nonempty text. For the demo, use ISO dates stored as Excel text (`YYYY-MM-DD`), and numeric amounts with up to two decimal places and ten integer digits. A valid header-only sheet represents an empty snapshot.
 
 To reuse the example for a workbook in the same folder with the same `Orders` layout, duplicate **Bridge - Schedule**. Change only `file_name` and `target_table` in **Configure Source**, then publish the copy. Copies share **Bridge - Shared Import** and its credentials. To run a parallel webhook copy, also set a unique **Webhook** path and register Nextcloud listeners with `-WebhookPath` and the matching full `-OwnerPath`.
 
@@ -90,14 +96,14 @@ Invoke-LabCompose exec --user www-data nextcloud php occ background:cron
 Invoke-LabCompose exec --user www-data nextcloud php occ config:system:set allow_local_remote_servers --type=boolean --value=true
 ```
 
-3. As the Nextcloud administrator, create a separate app password under **Personal settings → Security → Devices & sessions**. Run the registration command once. It posts the three listeners through the OCS API and prompts for the admin app password and the webhook header secret. For customized values, pass `-AdminUser`, `-NextcloudUrl`, or `-OwnerPath` as appropriate. If you change the n8n host port, pass `-N8nUrl` when running the synthetic check.
+3. As the Nextcloud administrator, create a separate app password under **Personal settings → Security → Devices & sessions**. Register the listeners once. The script prompts for the admin app password and the webhook header secret. For customized values, pass `-AdminUser` or `-NextcloudUrl`. Pass the full owner file path as `-OwnerPath` and the receiver path as `-WebhookPath` if either differs from the example. A custom n8n host port only affects the synthetic check, where you can pass `-N8nUrl`.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Invoke-NextcloudWebhook.ps1 -Action Register
 Invoke-LabCompose exec --user www-data nextcloud php occ webhook_listeners:list
 ```
 
-Nextcloud sends JSON POST requests to `http://n8n:5678/webhook/source-bridge-sales`. The registration sets `Content-Type: application/json` so n8n parses the event body. Listeners match the exact owner path. The n8n receiver checks the header credential, event class, and path, then uses the configured reader WebDAV path. Allow up to about five minutes for the cron pass. For an immediate pass after an upload, run the lab's cron job manually.
+Nextcloud sends JSON POST requests to `http://n8n:5678/webhook/source-bridge-sales` by default. The registration sets `Content-Type: application/json` so n8n parses the event body. Listeners match the exact owner path. The n8n receiver checks the header credential, event class, and path, then uses the configured reader WebDAV path. Allow up to about five minutes for the cron pass. For an immediate pass after an upload, run the lab's cron job manually.
 
 ```powershell
 Invoke-LabCompose exec --user www-data nextcloud php -f cron.php
@@ -113,7 +119,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Invoke-NextcloudWebh
 
 ## Query the data in Metabase
 
-1. Open Metabase and create the initial Metabase admin account. Add a **PostgreSQL** data source with host `postgres`, port `5432`, database `ANALYTICS_DB`, user `bridge_reader`, password `ANALYTICS_READER_PASSWORD`, and SSL disabled. If selecting schemas to sync, include `data`.
+1. Open Metabase and create the initial Metabase admin account. Add a **PostgreSQL** data source with host `postgres`, port `5432`, database `ANALYTICS_DB`, user `ANALYTICS_READER_USER`, password `ANALYTICS_READER_PASSWORD`, and SSL disabled. If selecting schemas to sync, include `data`.
 2. Choose **New → SQL query**, select the analytics database, and save the following as **Published sales orders** with a table visualization.
 
 ```sql
@@ -135,7 +141,7 @@ After the webhook publishes v2, refresh the question. Order 1002 should be absen
 SELECT table_name, revision, source_path, file_version, trigger_name, row_count, published_at
 FROM data.snapshot;
 
-SELECT current_user; -- Expect bridge_reader
+SELECT current_user; -- Expect the value of ANALYTICS_READER_USER
 UPDATE data.orders SET amount = amount WHERE false; -- Expect permission denied
 ```
 

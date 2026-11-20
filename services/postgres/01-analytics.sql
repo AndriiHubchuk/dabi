@@ -1,14 +1,20 @@
 \set ON_ERROR_STOP on
+\getenv writer_user ANALYTICS_WRITER_USER
 \getenv writer_password ANALYTICS_WRITER_PASSWORD
+\getenv reader_user ANALYTICS_READER_USER
 \getenv reader_password ANALYTICS_READER_PASSWORD
 
 BEGIN;
 
-CREATE ROLE bridge_writer LOGIN PASSWORD :'writer_password';
-CREATE ROLE bridge_reader LOGIN PASSWORD :'reader_password';
+CREATE ROLE :"writer_user" LOGIN PASSWORD :'writer_password';
+CREATE ROLE :"reader_user" LOGIN PASSWORD :'reader_password';
 REVOKE ALL ON DATABASE :"DBNAME" FROM PUBLIC;
-GRANT CONNECT ON DATABASE :"DBNAME" TO bridge_writer, bridge_reader;
+GRANT CONNECT ON DATABASE :"DBNAME" TO :"writer_user", :"reader_user";
 CREATE SCHEMA data;
+
+-- The bootstrap role owns the SECURITY DEFINER function and creates imported
+-- tables. Grant the configured reader access to its future tables in data.
+ALTER DEFAULT PRIVILEGES IN SCHEMA data GRANT SELECT ON TABLES TO :"reader_user";
 
 CREATE TABLE data.snapshot (
     table_name text PRIMARY KEY,
@@ -99,8 +105,8 @@ BEGIN
     END IF;
 
     -- Infer columns across the entire batch, including keys missing from
-    -- some rows. Preserve structured or mixed values as JSONB. Null-only
-    -- columns retain a supported existing type, or start as text.
+    -- some rows. Preserve structured or mixed values as JSONB. Infer null-only
+    -- columns from the existing type, or use text on the first import.
     WITH fields AS (
         SELECT f.key, jsonb_typeof(f.value) AS kind
         FROM jsonb_array_elements(incoming_rows) AS r(row_data)
@@ -152,7 +158,6 @@ BEGIN
             EXECUTE format('DROP TABLE data.%I', target_table);
         END IF;
         EXECUTE format('CREATE TABLE data.%I (%s)', target_table, column_definitions);
-        EXECUTE format('GRANT SELECT ON data.%I TO bridge_reader', target_table);
     ELSE
         EXECUTE format('DELETE FROM data.%I', target_table);
     END IF;
@@ -182,8 +187,8 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION data.publish_snapshot(text, jsonb) FROM PUBLIC;
-GRANT USAGE ON SCHEMA data TO bridge_writer, bridge_reader;
-GRANT SELECT ON data.snapshot TO bridge_writer, bridge_reader;
-GRANT EXECUTE ON FUNCTION data.publish_snapshot(text, jsonb) TO bridge_writer;
+GRANT USAGE ON SCHEMA data TO :"writer_user", :"reader_user";
+GRANT SELECT ON data.snapshot TO :"writer_user", :"reader_user";
+GRANT EXECUTE ON FUNCTION data.publish_snapshot(text, jsonb) TO :"writer_user";
 
 COMMIT;

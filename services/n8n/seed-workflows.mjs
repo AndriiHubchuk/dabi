@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+// Store the marker with the n8n database so restarts preserve any edits or deletions.
 const marker = '/home/node/.n8n/.source-bridge-examples-imported';
 const source = '/workflows';
 
@@ -11,6 +12,7 @@ if (!existsSync(marker)) {
   const workflows = files.map(name => ({ name, ...JSON.parse(readFileSync(join(source, name), 'utf8')) }));
   const listed = execFileSync('n8n', ['list:workflow', '--onlyId'], { encoding: 'utf8' });
   const existingIds = new Set(listed.split(/\r?\n/).map(line => line.trim()));
+  // The import command can replace an existing workflow with the same ID.
   const missing = files.filter((_, index) => !existingIds.has(workflows[index].id));
 
   if (missing.length) {

@@ -1,8 +1,9 @@
 param(
     [string]$Reader = 'bridge_reader',
-    [string]$DavPath = '/remote.php/dav/files/bridge_reader/Bridge%20Lab/sales.xlsx'
+    [string]$DavPath
 )
 $ErrorActionPreference = 'Stop'
+if (!$DavPath) { $DavPath = '/remote.php/dav/files/' + [Uri]::EscapeDataString($Reader) + '/Bridge%20Lab/sales.xlsx' }
 $password = Read-Host 'Nextcloud reader app password' -AsSecureString
 $credential = [PSCredential]::new($Reader, $password)
 $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(

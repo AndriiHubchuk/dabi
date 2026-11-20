@@ -1,6 +1,6 @@
 # PostgreSQL snapshot imports
 
-A fresh PostgreSQL volume creates the `data` schema, `data.snapshot`, and `data.publish_snapshot(text, jsonb)`. Each destination table is created on its first successful import. Use lowercase ASCII letters, digits, and underscores in table names, starting with a letter or underscore. The name `snapshot` is reserved.
+A fresh PostgreSQL volume runs [the bootstrap SQL](01-analytics.sql) and creates the `data` schema, `data.snapshot`, and `data.publish_snapshot(text, jsonb)`. Each destination table is created on its first successful import. Use up to 63 lowercase ASCII letters, digits, and underscores in table names, starting with a letter or underscore. The name `snapshot` is reserved.
 
 ```sql
 SELECT * FROM data.publish_snapshot('inventory',
@@ -9,13 +9,19 @@ SELECT * FROM data.publish_snapshot('inventory',
 SELECT * FROM data.publish_snapshot('shipments',
   '{"columns":{"shipped_on":"date","quantity":"integer"},
     "rows":[{"shipped_on":"2026-01-07","quantity":12}],
-    "source_path":"shipments.xlsx","file_version":"sha256:example"}'::jsonb);
+    "source_path":"shipments.xlsx","file_version":"version-1"}'::jsonb);
 ```
 
-The function infers columns from the full batch. JSON numbers become `numeric`, strings become `text`, booleans become `boolean`, and nested or mixed values become `jsonb`. Missing cells become SQL NULL. Use `columns` to specify types when needed, including for an empty first import. An empty array clears an existing table while keeping its column types. In n8n, map the parsed input to a JSON array and pass the destination table name and JSON as separate query parameters. Use the `bridge_writer` database role to publish and the `bridge_reader` role for analytics queries.
+The function accepts an array of JSON objects or an object with a `rows` array. It infers columns across the full batch. JSON numbers become `numeric`, strings become `text`, booleans become `boolean`, and nested or mixed values become `jsonb`. Missing cells become SQL NULL. For a column containing only nulls, it reuses the existing type if present, or uses `text` on the first import.
 
-With the same column names and types, the function replaces every row in the existing table. A changed column map triggers a rebuild. PostgreSQL rejects a rebuild if another database object depends on the table. `data.snapshot` stores the latest source path, file version, revision, row count, and publication time per table. The imported rows live in the destination tables.
+Use the optional `columns` object to override inferred types or declare columns for an empty first import. Supported types are `text`, `boolean`, `integer`, `bigint`, `numeric`, `date`, and `jsonb`. A plain empty array clears an existing table and keeps its column types.
+
+With the same column names and types, the function replaces every row in the existing table. A changed column map triggers a rebuild. PostgreSQL rejects a rebuild if another database object depends on the table. The new rows and snapshot metadata are committed together. An error rolls back the replacement.
+
+An envelope can include `source_path`, `file_version`, `trigger_name`, and `revision`. The function returns `published` after writing rows, `unchanged` when the source path and file version already match, and `stale` when the supplied revision differs from the current revision. Read revision `0` for a destination without a snapshot. The result includes the trigger, file version, and row count. `data.snapshot` stores the latest publication metadata per destination table.
+
+The role in `ANALYTICS_WRITER_USER` can read snapshot metadata and call the function. The role in `ANALYTICS_READER_USER` can read the metadata and imported tables, including newly created or rebuilt tables.
 
 ## Verification
 
-The bootstrap SQL was tested on a fresh PostgreSQL 19 container. The checks covered independent destinations, an empty typed destination, row replacement, table rebuilds, stale revisions, and rollback after a failed rebuild. The analytics reader could select imported rows and had no UPDATE privilege.
+The bootstrap SQL was tested on fresh PostgreSQL 19 containers. Checks covered independent destinations, an empty typed destination, row replacement, table rebuilds, stale revisions, and rollback after a failed rebuild. A separate run used custom names for all three roles and verified that the reader could select rebuilt tables and had neither UPDATE nor function execution privileges.

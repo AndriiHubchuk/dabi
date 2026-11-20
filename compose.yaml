@@ -1,0 +1,89 @@
+name: source-bridge
+
+services:
+  nextcloud:
+    build: ./nextcloud
+    ports:
+      - "127.0.0.1:${NEXTCLOUD_PORT:-8080}:80"
+    environment:
+      SQLITE_DATABASE: nextcloud
+      NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER:?Set NEXTCLOUD_ADMIN_USER}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:?Set NEXTCLOUD_ADMIN_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: "localhost 127.0.0.1 nextcloud"
+    volumes:
+      - nextcloud_state:/var/www/html
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost/status.php | php -r '$$s=json_decode(stream_get_contents(STDIN),true); exit(empty($$s[\"installed\"]) || !empty($$s[\"maintenance\"]) || !empty($$s[\"needsDbUpgrade\"]));'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  n8n:
+    image: n8nio/n8n:2.48.6
+    ports:
+      - "127.0.0.1:${N8N_PORT:-5678}:5678"
+    environment:
+      DB_TYPE: sqlite
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY}
+      N8N_EDITOR_BASE_URL: http://localhost:${N8N_PORT:-5678}
+      WEBHOOK_URL: http://localhost:${N8N_PORT:-5678}/
+      GENERIC_TIMEZONE: ${WORKFLOW_TIMEZONE:-UTC}
+      N8N_CONCURRENCY_PRODUCTION_LIMIT: "1"
+      N8N_RUNNERS_ENABLED: "true"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+    volumes:
+      - n8n_state:/home/node/.n8n
+      - ./workflows:/workflows:ro
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz/readiness').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  postgres:
+    image: postgres:19.0-trixie
+    environment:
+      POSTGRES_DB: ${ANALYTICS_DB:?Set ANALYTICS_DB}
+      POSTGRES_USER: analytics_admin
+      POSTGRES_PASSWORD: ${ANALYTICS_ADMIN_PASSWORD:?Set ANALYTICS_ADMIN_PASSWORD}
+      ANALYTICS_WRITER_PASSWORD: ${ANALYTICS_WRITER_PASSWORD:?Set ANALYTICS_WRITER_PASSWORD}
+      ANALYTICS_READER_PASSWORD: ${ANALYTICS_READER_PASSWORD:?Set ANALYTICS_READER_PASSWORD}
+    volumes:
+      - postgres_state:/var/lib/postgresql
+      - ./postgres/01-analytics.sql:/docker-entrypoint-initdb.d/01-analytics.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -Atqc 'SELECT 1 FROM analytics.snapshot WHERE singleton' | grep -qx 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  metabase:
+    image: metabase/metabase:v0.65.6.2
+    ports:
+      - "127.0.0.1:${METABASE_PORT:-3000}:3000"
+    environment:
+      MB_DB_TYPE: h2
+      MB_DB_FILE: /metabase-data/metabase
+    volumes:
+      - metabase_state:/metabase-data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+volumes:
+  nextcloud_state:
+  n8n_state:
+  postgres_state:
+  metabase_state:

@@ -1,0 +1,188 @@
+{
+  "name": "Bridge - Nextcloud Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "source-bridge-sales",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000013",
+      "name": "Authenticated Nextcloud Event",
+      "webhookId": "d3c48595-e6f0-4a40-8741-34ad50c61aa7"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8938d5f0-71e6-478e-9cca-000000000011",
+              "name": "trigger_name",
+              "value": "webhook",
+              "type": "string"
+            },
+            {
+              "id": "8938d5f0-71e6-478e-9cca-000000000012",
+              "name": "source_path",
+              "value": "/remote.php/dav/files/bridge_reader/Bridge%20Lab/sales.xlsx",
+              "type": "string"
+            },
+            {
+              "id": "8938d5f0-71e6-478e-9cca-000000000013",
+              "name": "event_path",
+              "value": "/bridge_owner/files/Bridge Lab/sales.xlsx",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000015",
+      "name": "Configure Source"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8938d5f1-71e6-478e-9cca-000000000014",
+              "leftValue": "={{ ['OCP\\\\Files\\\\Events\\\\Node\\\\NodeCreatedEvent', 'OCP\\\\Files\\\\Events\\\\Node\\\\NodeWrittenEvent'].includes($json.body?.event?.class) && $json.body?.event?.node?.path === $json.event_path || $json.body?.event?.class === 'OCP\\\\Files\\\\Events\\\\Node\\\\NodeRenamedEvent' && $json.body?.event?.target?.path === $json.event_path }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000014",
+      "name": "Configured File Event?"
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "BridgeImport001",
+          "cachedResultName": "Bridge - Shared Import"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "trigger_name": "={{ $json.trigger_name }}",
+            "source_path": "={{ $json.source_path }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "trigger_name",
+              "displayName": "trigger_name",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": false,
+              "type": "string"
+            },
+            {
+              "id": "source_path",
+              "displayName": "source_path",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": false,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000016",
+      "name": "Run Shared Import"
+    }
+  ],
+  "connections": {
+    "Authenticated Nextcloud Event": {
+      "main": [
+        [
+          {
+            "node": "Configure Source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Source": {
+      "main": [
+        [
+          {
+            "node": "Configured File Event?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configured File Event?": {
+      "main": [
+        [
+          {
+            "node": "Run Shared Import",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true
+  },
+  "id": "BridgeWebhook001",
+  "tags": []
+}

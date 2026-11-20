@@ -1,0 +1,139 @@
+{
+  "name": "Bridge - Schedule",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000010",
+      "name": "Every Minute"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8938d5f0-71e6-478e-9cca-000000000011",
+              "name": "trigger_name",
+              "value": "schedule",
+              "type": "string"
+            },
+            {
+              "id": "8938d5f0-71e6-478e-9cca-000000000012",
+              "name": "source_path",
+              "value": "/remote.php/dav/files/bridge_reader/Bridge%20Lab/sales.xlsx",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000011",
+      "name": "Configure Source"
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "BridgeImport001",
+          "cachedResultName": "Bridge - Shared Import"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "trigger_name": "={{ $json.trigger_name }}",
+            "source_path": "={{ $json.source_path }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "trigger_name",
+              "displayName": "trigger_name",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": false,
+              "type": "string"
+            },
+            {
+              "id": "source_path",
+              "displayName": "source_path",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": false,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000012",
+      "name": "Run Shared Import"
+    }
+  ],
+  "connections": {
+    "Every Minute": {
+      "main": [
+        [
+          {
+            "node": "Configure Source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Source": {
+      "main": [
+        [
+          {
+            "node": "Run Shared Import",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true
+  },
+  "id": "BridgeSchedule01",
+  "tags": []
+}

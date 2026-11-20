@@ -1,0 +1,281 @@
+{
+  "name": "Bridge - Shared Import",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "trigger_name",
+              "type": "string"
+            },
+            {
+              "name": "source_path",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000001",
+      "name": "Import Request"
+    },
+    {
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "SELECT revision::text, source_path, file_version, row_count FROM analytics.snapshot WHERE singleton",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        0
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000002",
+      "name": "Read Published Revision"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://nextcloud/' + $('Import Request').first().json.source_path.replace(/^\\/+/, '') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000003",
+      "name": "Download Workbook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first();\nconst snapshot = $('Read Published Revision').first().json;\nconst trigger_name = $('Import Request').first().json.trigger_name;\nconst source_path = $('Import Request').first().json.source_path;\nconst bytes = await this.helpers.getBinaryDataBuffer(0, 'data');\nconst etag = input.json.headers?.etag;\nconst file_version = etag\n  ? 'etag:' + etag\n  : 'sha256:' + require('crypto').createHash('sha256').update(bytes).digest('hex');\nreturn [{\n  json: {\n    trigger_name, source_path, file_version, revision: snapshot.revision,\n    unchanged: snapshot.source_path === source_path && snapshot.file_version === file_version,\n    row_count: snapshot.row_count,\n  },\n  binary: input.binary,\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000004",
+      "name": "Identify Download"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8938d5f1-71e6-478e-9cca-000000000005",
+              "leftValue": "={{ $json.unchanged }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000005",
+      "name": "Already Published?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const { trigger_name, file_version, row_count } = $input.first().json;\nreturn [{ json: { trigger_name, file_version, status: 'unchanged', row_count } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -120
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000006",
+      "name": "Report Unchanged"
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "binaryPropertyName": "data",
+        "options": {
+          "sheetName": "Orders",
+          "headerRow": false,
+          "includeEmptyCells": true
+        }
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        100
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000007",
+      "name": "Extract Orders Sheet",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const { trigger_name, source_path, file_version, revision } = $('Identify Download').first().json;\nconst [headers = [], ...sheetRows] = $input.all().map(item => item.json.row);\nconst columns = ['order_id', 'customer_name', 'order_date', 'amount'];\nconst indices = columns.map(column => {\n  if (headers.filter(value => value === column).length !== 1) {\n    throw new Error('Orders must contain exactly one ' + column + ' header');\n  }\n  return headers.indexOf(column);\n});\n\nconst seen = new Set();\nconst rows = [];\nfor (const [index, row] of sheetRows.entries()) {\n  if (row.every(value => value === '' || value == null)) continue;\n  const [order_id, customer_name, date, amount] = indices.map(column => row[column]);\n  const fail = field => { throw new Error('Orders row ' + (index + 2) + ': invalid ' + field); };\n\n  if (!Number.isInteger(order_id) || order_id < 1 || order_id > 2147483647) fail('order_id');\n  if (seen.has(order_id)) throw new Error('Orders row ' + (index + 2) + ': duplicate order_id ' + order_id);\n  if (typeof customer_name !== 'string' || !customer_name.trim() || customer_name.includes('\\u0000')) {\n    fail('customer_name');\n  }\n  const order_date = typeof date === 'string' ? date.replace(/T00:00:00\\.000Z$/, '') : '';\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(order_date) || order_date.startsWith('0000')) fail('order_date');\n  const parsed = new Date(order_date + 'T00:00:00Z');\n  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== order_date) fail('order_date');\n  if (typeof amount !== 'number' || !/^-?\\d{1,10}(\\.\\d{1,2})?$/.test(String(amount))) fail('amount');\n\n  seen.add(order_id);\n  rows.push({ order_id, customer_name: customer_name.trim(), order_date, amount });\n}\nreturn [{ json: { trigger_name, source_path, file_version, revision, rows } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        100
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000008",
+      "name": "Validate Snapshot"
+    },
+    {
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "SELECT * FROM analytics.publish_snapshot($1::jsonb)",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($json)] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1540,
+        100
+      ],
+      "id": "8938d5f0-71e6-478e-9cca-000000000009",
+      "name": "Publish Snapshot"
+    }
+  ],
+  "connections": {
+    "Import Request": {
+      "main": [
+        [
+          {
+            "node": "Read Published Revision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Published Revision": {
+      "main": [
+        [
+          {
+            "node": "Download Workbook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Workbook": {
+      "main": [
+        [
+          {
+            "node": "Identify Download",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Identify Download": {
+      "main": [
+        [
+          {
+            "node": "Already Published?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Published?": {
+      "main": [
+        [
+          {
+            "node": "Report Unchanged",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Orders Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Orders Sheet": {
+      "main": [
+        [
+          {
+            "node": "Validate Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Snapshot": {
+      "main": [
+        [
+          {
+            "node": "Publish Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true
+  },
+  "id": "BridgeImport001",
+  "tags": []
+}

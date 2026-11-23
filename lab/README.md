@@ -1,6 +1,6 @@
 # Source Bridge integration lab
 
-Nextcloud stores an Excel workbook. n8n imports its `Orders` sheet as a complete snapshot into PostgreSQL. Metabase reads the published orders.
+Nextcloud stores tabular files. n8n imports CSV or XLSX files as complete snapshots into PostgreSQL. The walkthrough uses an Excel file for the orders demo and includes a separate CSV example with different columns.
 
 The lab adds Nextcloud to the shared stack. Its image extends `nextcloud:35.0.3-apache` to run the bundled five-minute crontab alongside Apache. [Official image manifest](https://github.com/docker-library/official-images/blob/master/library/nextcloud) · [Server release](https://github.com/nextcloud-releases/server/releases/tag/v35.0.3)
 
@@ -77,11 +77,13 @@ Set `target_table` in **Configure Source**. The sample workflows default to `ord
 4. Publish **Bridge - Schedule**. The default interval is one minute. Change the interval in **Every Minute** and republish to apply it. `WORKFLOW_TIMEZONE` sets the instance default timezone.
 5. Open **Executions**, wait for a successful scheduled run, and inspect **Run Shared Import**. It returns `trigger_name`, `file_version`, `status`, and `row_count`. Expect `published` with two rows, then `unchanged` with two rows on the next execution. Failed executions show the failing node and retain the results of completed stages. With a failed download, no downloaded file version exists.
 
-The HTTP request fetches the configured file with the reader credential. The import uses the ETag from that same GET, with a SHA-256 fallback. The **Orders** sheet must have exactly one of each required header: `order_id`, `customer_name`, `order_date`, and `amount`. IDs are positive PostgreSQL integers and unique. Names must be nonempty text. For the demo, use ISO dates stored as Excel text (`YYYY-MM-DD`), and numeric amounts with up to two decimal places and ten integer digits. A valid header-only sheet represents an empty snapshot.
+The import selects the parser from the filename extension. In **Configure Source**, set `csv_delimiter` for CSV (default `;`) or `sheet_name` for XLSX (blank selects the first sheet). The CSV reader expects UTF-8, accepts a BOM, and honors quoted fields. The first record supplies unique text headers. Missing and blank cells become SQL NULL. A file with no data rows stops before publication.
 
-To reuse the example for a workbook in the same folder with the same `Orders` layout, duplicate **Bridge - Schedule**. Change only `file_name` and `target_table` in **Configure Source**, then publish the copy. Copies share **Bridge - Shared Import** and its credentials. To run a parallel webhook copy, also set a unique **Webhook** path and register Nextcloud listeners with `-WebhookPath` and the matching full `-OwnerPath`.
+Each column gets its type from all nonblank values. The validator recognizes ISO and `DD.MM.YYYY` dates, local dates with times, and numbers with a decimal point or comma. Mixed columns become text. Numeric strings become `numeric`, so use an explicit text mapping in a custom workflow if identifiers must retain leading zeros. The version check combines the download ETag or SHA-256 with the effective parser settings. Changing the delimiter or sheet selection makes the file eligible for reimport.
 
-If an earlier version of the workflows is already present, startup preserves it. To use the updated templates as well, import the JSON into new drafts in the editor, select the intended shared workflow in each caller, and reuse your credentials.
+Duplicate **Bridge - Schedule** to import another file. For example, upload [catalog.csv](samples/catalog.csv) to **Bridge Lab**, set `file_name=catalog.csv` and `target_table=catalog`, and publish the copy. All copies can share **Bridge - Shared Import** and its credentials. To run a parallel webhook copy, set a unique **Webhook** path and register Nextcloud listeners with `-WebhookPath` and the matching full `-OwnerPath`.
+
+If an earlier version of the workflows is already present, startup preserves it. To use the updated templates as well, import the JSON into new drafts in the editor, select the intended shared workflow in each caller, and reuse your credentials. For PostgreSQL volumes initialized before timestamp support was added, follow the [database upgrade instructions](../services/postgres/README.md#update-an-existing-database).
 
 n8n queues production executions one at a time and each parent waits for its shared import to finish. PostgreSQL locks the snapshot row for the target table, checks the revision read before downloading, and replaces the rows and provenance in one transaction. A manual execution that loses a revision race returns `stale`. Start a fresh execution to read the current file again. A failed download, validation, or SQL transaction leaves the previous snapshot queryable. [n8n concurrency control](https://docs.n8n.io/hosting/scaling/concurrency-control/)
 
@@ -147,7 +149,7 @@ UPDATE data.orders SET amount = amount WHERE false; -- Expect permission denied
 
 ## Finish the acceptance checks
 
-- Overwrite with `fixtures/invalid/sales.xlsx`. Its header is `total` in place of `amount`. Confirm the validation error in n8n, then refresh the question and verify v2 rows and provenance remain available.
+- Overwrite with `fixtures/invalid/sales.xlsx`. It has a duplicate header. Confirm the validation error in n8n, then refresh the question and verify v2 rows and provenance remain available.
 - Restore v2 and send two authenticated deliveries in quick succession, or enable the schedule and upload while it is due. Compare execution results and the snapshot row for `orders`. After the new version publishes, repeated imports should be `unchanged` and leave its revision unchanged.
 - Run `Invoke-LabCompose restart`. Once healthy, check that the Nextcloud files, published workflows, saved Metabase question, and PostgreSQL snapshot survived. The separate volume mounts can be checked in `Invoke-LabCompose config`. In PostgreSQL, `SELECT datname FROM pg_database WHERE NOT datistemplate;` should show `analytics` and PostgreSQL's built-in `postgres` maintenance database.
 
@@ -160,7 +162,7 @@ UPDATE data.orders SET amount = amount WHERE false; -- Expect permission denied
 | Webhook 404 or auth error | Publish the webhook and use its production path. Check the internal destination, the header name and value, and the synthetic request. |
 | Synthetic works, real event absent | Check the listener list, owner event path, enabled app, Cron mode, and `allow_local_remote_servers`. Run `php -f cron.php` as shown above and inspect the Nextcloud log at `/var/www/html/data/nextcloud.log`. |
 | PostgreSQL is unhealthy or login fails | Run `Invoke-LabCompose logs postgres`. Check initialization, database name and role password, TCP host `postgres`, and whether a previous volume predates your environment settings. |
-| Workbook rejected | Verify the `Orders` sheet, header names, and cell types. Open the failed child execution to see the validation message. |
+| File rejected | Check the CSV delimiter or XLSX sheet selection and confirm the first record contains unique headers. Open the failed child execution to see the validation message. |
 
 See [VERIFICATION.md](VERIFICATION.md) for the recorded implementation checks.
 

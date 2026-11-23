@@ -143,7 +143,10 @@ BEGIN
         SELECT FROM jsonb_each_text(incoming_types) AS t
         WHERE t.key = '' OR octet_length(t.key) > 63
            OR t.value IS NULL
-           OR t.value NOT IN ('text', 'boolean', 'integer', 'bigint', 'numeric', 'date', 'jsonb')
+           OR t.value NOT IN (
+               'text', 'boolean', 'integer', 'bigint', 'numeric', 'date', 'jsonb',
+               'timestamp without time zone'
+           )
     ) THEN
         RAISE EXCEPTION 'Invalid column name or unsupported column type';
     END IF;

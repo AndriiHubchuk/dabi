@@ -52,6 +52,18 @@
               "name": "target_table",
               "value": "orders",
               "type": "string"
+            },
+            {
+              "id": "7fa002f6-f515-49fd-8777-1df34adea373",
+              "name": "csv_delimiter",
+              "value": ";",
+              "type": "string"
+            },
+            {
+              "id": "7fa002f6-f515-49fd-8777-1df34adea374",
+              "name": "sheet_name",
+              "value": "",
+              "type": "string"
             }
           ]
         },
@@ -114,7 +126,9 @@
           "value": {
             "trigger_name": "={{ $json.trigger_name }}",
             "source_path": "={{ $json.source_folder + '/' + encodeURIComponent($json.file_name) }}",
-            "target_table": "={{ $json.target_table }}"
+            "target_table": "={{ $json.target_table }}",
+            "csv_delimiter": "={{ $json.csv_delimiter }}",
+            "sheet_name": "={{ $json.sheet_name }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -140,6 +154,24 @@
               "id": "target_table",
               "displayName": "target_table",
               "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": false,
+              "type": "string"
+            },
+            {
+              "id": "csv_delimiter",
+              "displayName": "csv_delimiter",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": false,
+              "type": "string"
+            },
+            {
+              "id": "sheet_name",
+              "displayName": "sheet_name",
+              "required": false,
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": false,

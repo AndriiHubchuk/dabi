@@ -57,7 +57,7 @@ The n8n image imports the example workflows from `lab/workflows/` on the first s
 
 ## Configure an import
 
-The first startup adds three unpublished Excel import examples. Existing workflows with those IDs retain their settings. The [lab Compose configuration](lab/README.md) starts the Nextcloud service that these examples use.
+The first startup adds three unpublished examples that import CSV or XLSX from Nextcloud. Existing workflows with those IDs retain their settings. The [lab Compose configuration](lab/README.md) starts the Nextcloud service that these examples use.
 
 1. In n8n, build a workflow with a schedule or an authenticated webhook. Retrieve data using the credentials and nodes required by your source, then parse and validate the rows.
 2. Add a **Postgres → Execute Query** node with credentials from `ANALYTICS_WRITER_USER` and `ANALYTICS_WRITER_PASSWORD`. Use host `postgres`, port `5432`, and the database in `ANALYTICS_DB`. Set the query to `SELECT * FROM data.publish_snapshot($1::text, $2::jsonb)`. For an input item with `target_table` and a parsed `rows` array, set **Query Parameters** to `={{ [$json.target_table, JSON.stringify($json.rows)] }}`.

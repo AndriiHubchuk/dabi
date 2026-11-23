@@ -14,7 +14,7 @@ $headers = @('order_id', 'customer_name', 'order_date', 'amount')
 $fixtures = [ordered]@{
     v1 = @($headers, @(1001, 'Avery Lee', '2026-01-05', 120.50), @(1002, 'Jordan Kim', '2026-01-06', 75.00))
     v2 = @($headers, @(1001, 'Avery Lee', '2026-01-05', 145.25), @(1003, 'Morgan Diaz', '2026-01-07', 50.75))
-    invalid = @(@('order_id', 'customer_name', 'order_date', 'total'), @(1001, 'Avery Lee', '2026-01-05', 155.00))
+    invalid = @(@('order_id', 'customer_name', 'order_date', 'order_id'), @(1001, 'Avery Lee', '2026-01-05', 155.00))
 }
 foreach ($version in $fixtures.Keys) {
     $folder = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'fixtures') $version

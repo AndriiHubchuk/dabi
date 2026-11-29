@@ -12,7 +12,7 @@ Collect data from sources supported by n8n and publish it to PostgreSQL for anal
 | [services/n8n/](services/n8n/) | n8n startup and one-time example workflow import |
 | [services/postgres/](services/postgres/) | Database bootstrap SQL and the snapshot import contract |
 | [services/n8n/workflows/](services/n8n/workflows/) | Shared n8n workflows for scheduled and webhook imports |
-| [lab/](lab/README.md) | Optional Excel lab with its own Compose overlay, environment template, fixture generator, and verification record |
+| [lab/](lab/README.md) | Nextcloud lab, fixtures, and setup guide |
 
 The lab uses separate host ports and can run alongside the main deployment. After configuring `lab/.env`, run `powershell -NoProfile -ExecutionPolicy Bypass -File ./lab/compose.ps1` from the repository root. See the [lab setup](lab/README.md#start-and-stop) for details.
 
@@ -46,19 +46,7 @@ docker compose ps
 | PostgreSQL | Internal only | `postgres:5432` | `postgres_state` holds the analytics database. |
 | Metabase | `http://localhost:3000` | `http://metabase:3000` | `metabase_state` holds the local H2 application database. |
 
-The ports bind to loopback. The app state stores suit a local deployment. `docker compose stop` stops the services and preserves their volumes. Start them again with `docker compose up -d --wait`. Use `docker compose down` to remove containers and the network while preserving named volumes. Adding `--volumes` deletes the selected Compose project's persistent data.
-
-## Image pins
-
-Image and release sources checked on 2026-11-20.
-
-| Service | Pin | Sources |
-| --- | --- | --- |
-| n8n | `n8nio/n8n:2.48.6` | [Stable release channel](https://docs.n8n.io/changelog), [Published image](https://hub.docker.com/layers/n8nio/n8n/2.48.6/images/sha256-26039962d4f725e590a4bfc81aabc2f22cf9d94b5a8cf47c4da825da14129503) |
-| PostgreSQL | `postgres:19.0-trixie` | [19.0 release](https://www.postgresql.org/about/news/postgresql-19-released-3449/), [Official image manifest](https://github.com/docker-library/official-images/blob/master/library/postgres), [Metabase connector version support](https://www.metabase.com/docs/latest/databases/connections/postgresql) |
-| Metabase | `metabase/metabase:v0.65.6.2` | [OSS image tags](https://hub.docker.com/r/metabase/metabase/tags), [65.6 release](https://github.com/metabase/metabase/releases/tag/v0.65.6) |
-
-The n8n image imports the example workflows from `services/n8n/workflows/` on the first startup of each n8n state volume. PostgreSQL and Metabase use upstream images directly.
+Ports bind to loopback. `docker compose stop` stops services; `docker compose up -d --wait` resumes them. `docker compose down` removes containers and the network but keeps volumes. Adding `--volumes` deletes persistent data.
 
 ## Configure an import
 

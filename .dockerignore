@@ -1,17 +1,13 @@
-# Секрети/оточення — ніколи в build context.
 .env
 .env.*
 !.env.base
 
-# TLS-ключі й логи nginx — не потрібні для образу XWiki.
 nginx/ssl/
 nginx/logs/
 
-# Git-метадані.
 .git/
 .gitignore
 
-# IDE / OS сміття.
 .vscode/
 .idea/
 .DS_Store

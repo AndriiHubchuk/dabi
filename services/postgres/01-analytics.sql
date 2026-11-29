@@ -12,8 +12,7 @@ REVOKE ALL ON DATABASE :"DBNAME" FROM PUBLIC;
 GRANT CONNECT ON DATABASE :"DBNAME" TO :"writer_user", :"reader_user";
 CREATE SCHEMA data;
 
--- The bootstrap role owns the SECURITY DEFINER function and creates imported
--- tables. Grant the configured reader access to its future tables in data.
+-- SECURITY DEFINER creates tables as the bootstrap role; readers need future SELECT grants.
 ALTER DEFAULT PRIVILEGES IN SCHEMA data GRANT SELECT ON TABLES TO :"reader_user";
 
 CREATE TABLE data.snapshot (
@@ -42,15 +41,12 @@ DECLARE
     target_kind "char";
     imported_count integer;
 BEGIN
-    -- The writer can publish tables only in data. Reserve the metadata table
-    -- and reject identifiers that PostgreSQL would truncate or reinterpret.
+    -- Protect metadata and reject identifiers PostgreSQL would truncate or reinterpret.
     IF target_table IS NULL OR target_table !~ '^[a-z_][a-z0-9_]{0,62}$'
        OR target_table = 'snapshot' THEN
         RAISE EXCEPTION 'Invalid target table name: %', target_table;
     END IF;
 
-    -- Accept a plain array for ad hoc imports, or an envelope with rows,
-    -- optional column types, and the provenance supplied by n8n.
     incoming_rows := CASE jsonb_typeof(payload)
         WHEN 'array' THEN payload
         WHEN 'object' THEN payload->'rows'
@@ -67,14 +63,12 @@ BEGIN
         RAISE EXCEPTION 'columns must be an object mapping column names to PostgreSQL types';
     END IF;
 
-    -- Create the lock row even for a new destination. Concurrent calls for
-    -- the same destination wait here before reading its structure or writing.
+    -- Serialize publication per destination, including its first import.
     INSERT INTO data.snapshot (table_name) VALUES (target_table) ON CONFLICT DO NOTHING;
     SELECT s.* INTO STRICT current_snapshot
     FROM data.snapshot AS s WHERE s.table_name = target_table FOR UPDATE;
 
-    -- The file version is meaningful together with its source path. An
-    -- optional revision lets n8n reject data downloaded before a newer publish.
+    -- Check source identity and reject downloads superseded by another publication.
     IF current_snapshot.source_path = payload->>'source_path'
        AND current_snapshot.file_version = payload->>'file_version' THEN
         RETURN QUERY SELECT payload->>'trigger_name', payload->>'file_version',
@@ -88,8 +82,7 @@ BEGIN
         RETURN;
     END IF;
 
-    -- Read actual column types from the catalog. Compare maps by name and type
-    -- so changing the order of keys in a JSON object never triggers a rebuild.
+    -- Compare column maps independently of JSON key order.
     SELECT c.relkind, coalesce(
         jsonb_object_agg(a.attname, format_type(a.atttypid, a.atttypmod))
             FILTER (WHERE a.attname IS NOT NULL), '{}'::jsonb
@@ -104,9 +97,7 @@ BEGIN
         RAISE EXCEPTION 'Destination % must be an ordinary table', target_table;
     END IF;
 
-    -- Infer columns across the entire batch, including keys missing from
-    -- some rows. Preserve structured or mixed values as JSONB. Infer null-only
-    -- columns from the existing type, or use text on the first import.
+    -- Inspect all rows; retain null-only column types and preserve mixed values as JSONB.
     WITH fields AS (
         SELECT f.key, jsonb_typeof(f.value) AS kind
         FROM jsonb_array_elements(incoming_rows) AS r(row_data)
@@ -126,8 +117,7 @@ BEGIN
     END), '{}'::jsonb) INTO incoming_types
     FROM kinds;
 
-    -- Explicit types override inference. A header-only import can declare its
-    -- structure, while an empty bare array keeps the existing table structure.
+    -- An empty array preserves the schema unless explicit types are supplied.
     IF requested_types IS NOT NULL THEN
         incoming_types := incoming_types || requested_types;
     ELSIF incoming_rows = '[]'::jsonb THEN
@@ -137,8 +127,7 @@ BEGIN
         RAISE EXCEPTION 'No columns found; provide rows with keys or declare columns';
     END IF;
 
-    -- Quote identifiers and allow only known SQL type names. Pass row data as
-    -- a bound parameter below, so cell values can never become SQL syntax.
+    -- Validate interpolated types; identifiers are quoted and row values are bound.
     IF EXISTS (
         SELECT FROM jsonb_each_text(incoming_types) AS t
         WHERE t.key = '' OR octet_length(t.key) > 63
@@ -153,9 +142,7 @@ BEGIN
     SELECT string_agg(format('%I %s', t.key, t.value), ', ' ORDER BY t.key)
     INTO column_definitions FROM jsonb_each_text(incoming_types) AS t;
 
-    -- A matching table keeps its identity and grants. For a schema change,
-    -- DROP uses RESTRICT by default so dependent objects are protected.
-    -- The DDL, row replacement, and metadata update are one transaction.
+    -- Rebuild only for schema changes; DROP RESTRICT protects dependent objects.
     IF target_kind IS NULL OR existing_types IS DISTINCT FROM incoming_types THEN
         IF target_kind IS NOT NULL THEN
             EXECUTE format('DROP TABLE data.%I', target_table);
@@ -165,7 +152,6 @@ BEGIN
         EXECUTE format('DELETE FROM data.%I', target_table);
     END IF;
 
-    -- Use the same column order for the destination and JSON conversion.
     EXECUTE format(
         'INSERT INTO data.%I (%s) SELECT * FROM jsonb_to_recordset($1) AS r(%s)',
         target_table,
@@ -174,7 +160,6 @@ BEGIN
     ) USING incoming_rows;
     GET DIAGNOSTICS imported_count = ROW_COUNT;
 
-    -- Publish provenance only after all rows have been written successfully.
     UPDATE data.snapshot AS s
     SET revision = s.revision + 1,
         source_path = payload->>'source_path',

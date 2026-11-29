@@ -21,7 +21,3 @@ With the same column names and types, the function replaces every row in the exi
 An envelope can include `source_path`, `file_version`, `trigger_name`, and `revision`. The function returns `published` after writing rows, `unchanged` when the source path and file version already match, and `stale` when the supplied revision differs from the current revision. Read revision `0` for a destination without a snapshot. The result includes the trigger, file version, and row count. `data.snapshot` stores the latest publication metadata per destination table.
 
 The role in `ANALYTICS_WRITER_USER` can read snapshot metadata and call the function. The role in `ANALYTICS_READER_USER` can read the metadata and imported tables, including newly created or rebuilt tables.
-
-## Verification
-
-The bootstrap SQL was tested on fresh PostgreSQL 19 containers. Checks covered independent destinations, an empty typed destination, row replacement, table rebuilds, stale revisions, and rollback after a failed rebuild. A separate run used custom names for all three roles and verified that the reader could select rebuilt tables and had neither UPDATE nor function execution privileges.

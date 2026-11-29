@@ -3,9 +3,8 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// Store the marker with the n8n database so restarts preserve any edits or deletions.
+// Keep the marker with persistent state so restarts preserve workflow edits and deletions.
 const marker = '/home/node/.n8n/.examples-imported';
-// Honor the previous marker so upgrades preserve deleted examples too.
 const legacyMarker = '/home/node/.n8n/.source-bridge-examples-imported';
 const source = '/workflows';
 

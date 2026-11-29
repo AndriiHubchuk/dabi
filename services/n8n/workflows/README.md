@@ -1,6 +1,6 @@
 # Import workflows
 
-These templates contain no deployment URL, account, folder, filename, or destination table. Configure credentials in n8n: Basic Auth on **Download Workbook** and the same Postgres credential on both database nodes. Connection secrets stay in credentials rather than workflow input.
+Configure Basic Auth on **Download Workbook** and the same Postgres credential on both database nodes. Keep secrets in n8n credentials.
 
 ## Shared Import inputs
 
@@ -36,8 +36,14 @@ Validation runs before database access or download. The effective download URL p
 
 The webhook adapter additionally requires `event_folder` (the owner's literal folder path without a trailing slash) and `body` (the original Nextcloud event object). It accepts create, write, and rename events only for the configured file.
 
-For native scheduled execution or direct Nextcloud delivery, fill **Configure Source** in your deployed copy with values or expressions from your configuration source. Native triggers do not provide the import configuration themselves. Required fields are deliberately empty in the templates. Do not read connection settings from an untrusted webhook body; only the event belongs in `body`.
+For scheduled execution or direct Nextcloud delivery, fill **Configure Source** with values or expressions from your configuration source. Required fields are empty in the templates. Read only event data from the webhook body, not connection settings.
 
 The native schedule defaults to one minute; configure its interval in **Every Minute**. The native webhook route defaults to `nextcloud-import`; select a unique route and Header Auth credential in **Authenticated Nextcloud Event**, then register listeners for that route. These trigger settings are set before publishing, not per execution.
 
-Select the intended **Shared Import** workflow in each adapter's **Run Shared Import** node. Template IDs are `SharedImport001`, `Schedule001`, and `Webhook001`; the adapters reference `SharedImport001`. Copies must select their own destination workflow. Credentials are bound to the deployed shared workflow. Use a separate deployed copy when a source needs different credentials.
+Select **Shared Import** in each adapter's **Run Shared Import** node. Use a separate shared workflow copy when a source needs different credentials.
+
+## File format
+
+The filename extension selects CSV or XLSX. CSV must be UTF-8; BOM and quoted fields are supported. The first row supplies unique text headers. Blank cells become NULL; files with no data rows are rejected.
+
+Column types are inferred from nonblank values: numbers with decimal points or commas, ISO or `DD.MM.YYYY` dates, and local timestamps are recognized. Mixed columns become text. Numeric identifiers lose leading zeros; use a custom workflow with explicit text types when those zeros matter.

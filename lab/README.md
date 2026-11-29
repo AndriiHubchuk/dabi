@@ -13,7 +13,7 @@ Use Docker with Linux containers, Docker Compose v2 or later, a browser, and Pow
 ```powershell
 Set-Location lab
 if (!(Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
-function Invoke-LabCompose { docker compose --env-file .env -f ../compose.yaml -f compose.yaml @args }
+function Invoke-LabCompose { powershell -NoProfile -ExecutionPolicy Bypass -File ./compose.ps1 @args }
 # Print a new random 32-byte hex value. Repeat independently for each secret.
 $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
 $bytes = New-Object byte[] 32
@@ -22,11 +22,19 @@ $rng.GetBytes($bytes)
 $rng.Dispose()
 # Edit .env and replace every placeholder before starting.
 Invoke-LabCompose config --quiet
-Invoke-LabCompose up -d --build --wait
+powershell -NoProfile -ExecutionPolicy Bypass -File ./compose.ps1
 Invoke-LabCompose ps
 ```
 
 Store the n8n encryption key with your local backups and retain it across restarts. Generate a separate value for the webhook header secret and enter it when prompted during credential setup and listener registration. Keep local credentials and any secret-bearing exports in ignored files. PostgreSQL initialization runs only on a fresh volume. Subsequent role password changes require changing the roles in PostgreSQL and updating the corresponding credentials in n8n and Metabase.
+
+After configuring `lab/.env`, start the lab from the repository root with one command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ./lab/compose.ps1
+```
+
+The script resolves both Compose files and `lab/.env` relative to its own location, so it works from any working directory. With no arguments it runs `up -d --build --wait`. Append Compose arguments for other operations, such as `ps`, `logs -f`, or `stop`, to the command above. The `Invoke-LabCompose` helper used below delegates to this script from `lab/`.
 
 The PostgreSQL usernames come from `ANALYTICS_ADMIN_USER`, `ANALYTICS_WRITER_USER`, and `ANALYTICS_READER_USER`. The Nextcloud reader in the walkthrough is a separate account.
 
@@ -34,12 +42,12 @@ The default project name is `dabi-lab`. To create a separate set of volumes, cho
 
 | Service | Browser URL | Internal URL | Named volume and application state |
 | --- | --- | --- | --- |
-| Nextcloud | `http://localhost:8080` | `http://nextcloud:80` | `nextcloud_state` contains SQLite, configuration, and files under `/var/www/html` |
-| n8n | `http://localhost:5678` | `http://n8n:5678` | `n8n_state` contains SQLite, encrypted credentials, workflows, execution history, and retry state under `/home/node/.n8n` |
-| Metabase | `http://localhost:3000` | `http://metabase:3000` | `metabase_state` contains the embedded H2 app store with saved questions and data source configuration under `/metabase-data` |
+| Nextcloud | `http://localhost:18080` | `http://nextcloud:80` | `nextcloud_state` contains SQLite, configuration, and files under `/var/www/html` |
+| n8n | `http://localhost:15678` | `http://n8n:5678` | `n8n_state` contains SQLite, encrypted credentials, workflows, execution history, and retry state under `/home/node/.n8n` |
+| Metabase | `http://localhost:13000` | `http://metabase:3000` | `metabase_state` contains the embedded H2 app store with saved questions and data source configuration under `/metabase-data` |
 | PostgreSQL | Internal only | `postgres:5432` | `postgres_state` contains the analytics cluster under `/var/lib/postgresql` |
 
-This lab uses its own Compose project and named volumes. The n8n and Metabase host ports match the root deployment by default. Stop the root stack or change those two ports in the lab `.env` before running both. H2 and SQLite are used for this local lab. Use `Invoke-LabCompose stop` and `Invoke-LabCompose up -d` to stop and resume. `Invoke-LabCompose down` removes the containers and network and preserves the named volumes. **Destructive reset:** `Invoke-LabCompose down --volumes` deletes all application and analytics state.
+This lab uses its own Compose project, network, named volumes, and host ports, so it can run alongside the main deployment with the supplied environment templates. Set custom host ports in `lab/.env`; internal service addresses stay the same. The webhook helper defaults match the lab template; pass `-NextcloudUrl` and `-N8nUrl` when using custom ports. H2 and SQLite are used for this local lab. Use `Invoke-LabCompose stop` and `Invoke-LabCompose up -d` to stop and resume. `Invoke-LabCompose down` removes the containers and network and preserves the named volumes. **Destructive reset:** `Invoke-LabCompose down --volumes` deletes all application and analytics state.
 
 ## Prepare Nextcloud and the fixtures
 

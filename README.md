@@ -14,6 +14,8 @@ Collect data from sources supported by n8n and publish it to PostgreSQL for anal
 | [services/n8n/workflows/](services/n8n/workflows/) | Shared n8n workflows for scheduled and webhook imports |
 | [lab/](lab/README.md) | Optional Excel lab with its own Compose overlay, environment template, fixture generator, and verification record |
 
+The lab uses separate host ports and can run alongside the main deployment. After configuring `lab/.env`, run `powershell -NoProfile -ExecutionPolicy Bypass -File ./lab/compose.ps1` from the repository root. See the [lab setup](lab/README.md#start-and-stop) for details.
+
 ## Start the services
 
 Use Docker with Linux containers and Docker Compose v2 or later. From the repository root, copy the environment template if you do not already have an `.env`.

@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory)] [ValidateSet('Register', 'Synthetic')] [string]$Action,
-    [string]$NextcloudUrl = 'http://localhost:8080',
-    [string]$N8nUrl = 'http://localhost:5678',
+    [string]$NextcloudUrl = 'http://localhost:18080',
+    [string]$N8nUrl = 'http://localhost:15678',
     [ValidatePattern('^[a-zA-Z0-9_-]+$')] [string]$WebhookPath = 'sales',
     [string]$OwnerPath = '/owner/files/Import Lab/sales.xlsx',
     [string]$AdminUser = 'admin',

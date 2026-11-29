@@ -71,8 +71,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 Data Bridge (`dabi`) imports data through n8n and publishes independent table snapshots to PostgreSQL's `data` schema for analysis in Metabase.
 
-The root `compose.yaml` runs n8n, PostgreSQL, and Metabase. Service files live in `services/`. n8n seeds `services/n8n/workflows/` once per state volume as unpublished workflows.
+The root `compose.yaml` runs n8n, PostgreSQL 17, and Metabase from published images. Service files live in `services/`; Compose mounts n8n startup scripts and workflows without building images. n8n seeds `services/n8n/workflows/` once per state volume as unpublished workflows.
 
-The `lab/` Compose overlay adds Nextcloud, fixtures, and setup scripts with separate ports and state. Launch it with `lab/compose.ps1`, which selects both Compose files and `lab/.env`.
+The `lab/` Compose overlay adds Nextcloud, a cron service sharing its volume, fixtures, and setup scripts with separate ports and state. Launch it with `lab/compose.ps1`, which selects both Compose files and `lab/.env`.
 
 Workflows take deployment settings as inputs. Keep lab-specific values in lab configuration and secrets in n8n credentials. The workflow README defines the input contract; the PostgreSQL README describes snapshot publication.

@@ -2,7 +2,8 @@ name: dabi
 
 services:
   n8n:
-    build: ./services/n8n
+    image: n8nio/n8n:2.48.6
+    entrypoint: ["tini", "--", "/bin/sh", "/opt/n8n/start-n8n.sh"]
     ports:
       - "127.0.0.1:${N8N_PORT:-5678}:5678"
     environment:
@@ -17,6 +18,8 @@ services:
     volumes:
       - n8n_state:/home/node/.n8n
       - ./services/n8n/workflows:/workflows:ro
+      - ./services/n8n/start-n8n.sh:/opt/n8n/start-n8n.sh:ro
+      - ./services/n8n/seed-workflows.mjs:/opt/n8n/seed-workflows.mjs:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -27,7 +30,7 @@ services:
       retries: 20
 
   postgres:
-    image: postgres:19.0-trixie
+    image: postgres:17-bookworm
     environment:
       POSTGRES_DB: ${ANALYTICS_DB:?Set ANALYTICS_DB}
       POSTGRES_USER: ${ANALYTICS_ADMIN_USER:?Set ANALYTICS_ADMIN_USER}
@@ -37,7 +40,7 @@ services:
       ANALYTICS_READER_USER: ${ANALYTICS_READER_USER:?Set ANALYTICS_READER_USER}
       ANALYTICS_READER_PASSWORD: ${ANALYTICS_READER_PASSWORD:?Set ANALYTICS_READER_PASSWORD}
     volumes:
-      - postgres_state:/var/lib/postgresql
+      - postgres_state:/var/lib/postgresql/data
       - ./services/postgres/01-analytics.sql:/docker-entrypoint-initdb.d/01-analytics.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -Atqc \"SELECT to_regprocedure('data.publish_snapshot(text,jsonb)') IS NOT NULL\" | grep -qx t"]

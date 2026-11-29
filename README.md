@@ -18,6 +18,8 @@ The lab uses separate host ports and can run alongside the main deployment. Afte
 
 ## Start the services
 
+All services use published images; no image build is required. Compose mounts the n8n startup scripts and workflows read-only from `services/n8n/`, so keep those files available when starting the stack. PostgreSQL uses `postgres:17-bookworm`.
+
 Use Docker with Linux containers and Docker Compose v2 or later. From the repository root, copy the environment template if you do not already have an `.env`.
 
 ```powershell
@@ -36,14 +38,14 @@ Use three distinct usernames. PostgreSQL provisions these roles and `ANALYTICS_D
 
 ```powershell
 docker compose config --quiet
-docker compose up -d --build --wait
+docker compose up -d --wait
 docker compose ps
 ```
 
 | Service | Browser URL by default | Internal address | Persistent state |
 | --- | --- | --- | --- |
 | n8n | `http://localhost:5678` | `http://n8n:5678` | `n8n_state` holds the SQLite database, workflows, and credentials. |
-| PostgreSQL | Internal only | `postgres:5432` | `postgres_state` holds the analytics database. |
+| PostgreSQL 17 | Internal only | `postgres:5432` | `postgres_state` stores the database at `/var/lib/postgresql/data`. |
 | Metabase | `http://localhost:3000` | `http://metabase:3000` | `metabase_state` holds the local H2 application database. |
 
 Ports bind to loopback. `docker compose stop` stops services; `docker compose up -d --wait` resumes them. `docker compose down` removes containers and the network but keeps volumes. Adding `--volumes` deletes persistent data.
@@ -56,6 +58,6 @@ The templates take connection and source configuration as inputs, including `nex
 
 1. In n8n, build a workflow with a schedule or an authenticated webhook. Retrieve data using the credentials and nodes required by your source, then parse and validate the rows.
 2. Add a **Postgres → Execute Query** node with credentials from `ANALYTICS_WRITER_USER` and `ANALYTICS_WRITER_PASSWORD`. Use host `postgres`, port `5432`, and the database in `ANALYTICS_DB`. Set the query to `SELECT * FROM data.publish_snapshot($1::text, $2::jsonb)`. For an input item with `target_table` and a parsed `rows` array, set **Query Parameters** to `={{ [$json.target_table, JSON.stringify($json.rows)] }}`.
-3. In Metabase, add PostgreSQL as a data source with `ANALYTICS_READER_USER` and `ANALYTICS_READER_PASSWORD`. Include the `data` schema when selecting schemas to sync.
+3. In Metabase, add PostgreSQL with host `postgres`, port `5432`, database from `ANALYTICS_DB`, and credentials from `ANALYTICS_READER_USER` and `ANALYTICS_READER_PASSWORD`. Disable SSL for the internal connection and include the `data` schema when selecting schemas to sync.
 
 See the [PostgreSQL import contract](services/postgres/README.md) for JSON formats, type inference, and replacement behavior. For a complete Excel walkthrough, use the [lab](lab/README.md).

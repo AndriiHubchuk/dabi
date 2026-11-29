@@ -2,6 +2,8 @@
 
 Nextcloud supplies CSV and XLSX files to n8n, which publishes snapshots to PostgreSQL for Metabase. Requires Docker with Linux containers, Compose v2+, and PowerShell 5.1 or 7.
 
+All five services use published images without a build step: n8n, PostgreSQL 17, Metabase, Nextcloud, and `nextcloud-cron`. The cron service uses the same Nextcloud image and runs `/cron.sh` against the shared Nextcloud volume.
+
 ## Start and stop
 
 From the repository root:
@@ -16,7 +18,9 @@ Edit `lab/.env`: replace password placeholders with separate random secrets and 
 powershell -NoProfile -ExecutionPolicy Bypass -File ./lab/compose.ps1
 ```
 
-The launcher selects both Compose files and `lab/.env` by absolute path. With no arguments it runs `up -d --build --wait`; append `ps`, `logs -f`, `stop`, or other Compose arguments as needed.
+The launcher selects both Compose files and `lab/.env` by absolute path. With no arguments it runs `up -d --wait`; append `ps`, `logs -f`, `stop`, or other Compose arguments as needed.
+
+Check the deployment with `powershell -NoProfile -ExecutionPolicy Bypass -File ./lab/compose.ps1 ps`. The application services should be healthy and `nextcloud-cron` running; it has no healthcheck or exposed port.
 
 | Service | Browser URL | Internal address |
 | --- | --- | --- |
@@ -46,10 +50,15 @@ If app-password creation fails in the UI, use:
 Invoke-LabCompose exec --user www-data nextcloud php occ user:auth-tokens:add --name="WebDAV import" reader
 ```
 
-Generate fixtures, upload `fixtures/v1/sales.xlsx` to `Import Lab` as the owner, and check reader access:
+Generate fixtures:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/New-Fixtures.ps1
+```
+
+Upload `fixtures/v1/sales.xlsx` to `Import Lab` as `owner`, then check reader access:
+
+```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Test-WebDav.ps1
 ```
 
@@ -58,8 +67,8 @@ The access check expects `PROPFIND 207`, `GET 200`, and `PUT 403`. For another r
 ## Configure n8n
 
 1. Create the n8n owner account. The three workflows are imported as unpublished drafts on first startup.
-2. In **Shared Import → Download Workbook**, select a Basic Auth credential for `reader` and its app password. On both Postgres nodes, select the same credential: host `postgres`, port `5432`, database `ANALYTICS_DB`, user `ANALYTICS_WRITER_USER`, password `ANALYTICS_WRITER_PASSWORD`, SSL disabled.
-3. In both trigger workflows, replace the input expressions in **Configure Source** with these lab values:
+2. In **Shared Import → Download Workbook**, select a Basic Auth credential for `reader` and its app password. On both Postgres nodes, select the same credential: host `postgres`, port `5432`, SSL disabled. Use the values of `ANALYTICS_DB`, `ANALYTICS_WRITER_USER`, and `ANALYTICS_WRITER_PASSWORD` from `.env` for database, username, and password.
+3. In both trigger workflows, switch the fields below in **Configure Source** to fixed values and enter the lab configuration. Keep `trigger_name` as supplied by each template:
 
 | Field | Value |
 | --- | --- |
@@ -94,7 +103,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Invoke-NextcloudWebh
 Invoke-LabCompose exec --user www-data nextcloud php occ webhook_listeners:list
 ```
 
-Listeners deliver to `http://n8n:5678/webhook/sales` and match the owner's exact file path. For custom settings, pass `-AdminUser`, `-NextcloudUrl`, `-OwnerPath`, or `-WebhookPath`. A second webhook workflow needs a unique route and matching listeners. Use `-N8nUrl` for a custom host port when sending synthetic events:
+Listeners deliver to `http://n8n:5678/webhook/sales` and match the owner's exact file path. For custom settings, pass `-AdminUser`, `-NextcloudUrl`, `-OwnerPath`, or `-WebhookPath`. When changing host ports, pass `-NextcloudUrl http://localhost:<port>` for registration and `-N8nUrl http://localhost:<port>` for synthetic events; the internal listener address stays the same. A second webhook workflow needs a unique route and matching listeners. Send a synthetic event with:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Invoke-NextcloudWebhook.ps1 -Action Synthetic
@@ -108,7 +117,7 @@ Invoke-LabCompose exec --user www-data nextcloud php -f cron.php
 
 ## Query in Metabase
 
-Add PostgreSQL with host `postgres`, port `5432`, database `ANALYTICS_DB`, user `ANALYTICS_READER_USER`, password `ANALYTICS_READER_PASSWORD`, and SSL disabled. Include the `data` schema when syncing.
+Add PostgreSQL with host `postgres`, port `5432`, and SSL disabled. Use the values of `ANALYTICS_DB`, `ANALYTICS_READER_USER`, and `ANALYTICS_READER_PASSWORD` from `.env` for database, username, and password. Include the `data` schema when syncing.
 
 ```sql
 SELECT order_id, customer_name, order_date, amount
@@ -125,6 +134,6 @@ The v1 fixture contains orders 1001 and 1002; v2 replaces them with 1001 and 100
 | WebDAV 401 or 403 on GET | Reader credentials, accepted share, and DAV path. A 403 on PUT is expected. |
 | Connection refused | `Invoke-LabCompose ps` and `logs`; use internal service addresses inside workflows. |
 | Webhook 404 or authentication error | Published route, header credential, and matching listener configuration. |
-| Synthetic event works, real event missing | Listener list, owner path, Cron mode, and `allow_local_remote_servers`. Run cron manually. |
+| Synthetic event works, real event missing | Listener list, owner path, Cron mode, and `allow_local_remote_servers`. Inspect `Invoke-LabCompose logs nextcloud-cron` or run cron manually. |
 | PostgreSQL login fails | Database and role settings in `.env` and n8n credentials. Roles are initialized on a fresh volume. |
 | File rejected | Unique headers, nonempty data rows, delimiter, and worksheet selection. Inspect the failed n8n node. |

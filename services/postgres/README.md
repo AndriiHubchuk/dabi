@@ -1,6 +1,6 @@
 # PostgreSQL snapshot imports
 
-A fresh PostgreSQL volume runs [the bootstrap SQL](01-analytics.sql) and creates the `data` schema, `data.snapshot`, and `data.publish_snapshot(text, jsonb)`. Each destination table is created on its first successful import. Use up to 63 lowercase ASCII letters, digits, and underscores in table names, starting with a letter or underscore. The name `snapshot` is reserved.
+PostgreSQL 17 stores its data in the `postgres_state` volume mounted at `/var/lib/postgresql/data`. On a fresh volume, the image runs [the bootstrap SQL](01-analytics.sql), mounted read-only in `/docker-entrypoint-initdb.d/`, and creates the `data` schema, `data.snapshot`, and `data.publish_snapshot(text, jsonb)`. Each destination table is created on its first successful import. Use up to 63 lowercase ASCII letters, digits, and underscores in table names, starting with a letter or underscore. The name `snapshot` is reserved.
 
 ```sql
 SELECT * FROM data.publish_snapshot('inventory',

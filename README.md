@@ -46,12 +46,6 @@ docker compose ps
 
 The ports bind to loopback. The app state stores suit a local deployment. `docker compose stop` stops the services and preserves their volumes. Start them again with `docker compose up -d --wait`. Use `docker compose down` to remove containers and the network while preserving named volumes. Adding `--volumes` deletes the selected Compose project's persistent data.
 
-## Existing deployments
-
-The default Compose project name is now `dabi` (`dabi-lab` for the lab). Compose uses this name to select containers and named volumes. To keep an existing deployment's state, set `COMPOSE_PROJECT_NAME` to its previous value in `.env` before starting it with the updated files. Renaming the project does not migrate existing volumes.
-
-Existing workflow IDs, account names, and the previous import marker remain compatible. Seeded workflows retain their saved names and settings. The lab now uses **Import Lab**, **WebDAV import**, the webhook path `sales`, and the header `X-Webhook-Token`. For an existing lab, either keep its saved folder paths, webhook path, and header consistently in workflows and helper-script configuration, or update the workflows, shared folder, credential, and registered listeners together. The webhook helper accepts `-OwnerPath` and `-WebhookPath`; change its header key if retaining the previous header.
-
 ## Image pins
 
 Image and release sources checked on 2026-11-20.
@@ -66,7 +60,7 @@ The n8n image imports the example workflows from `services/n8n/workflows/` on th
 
 ## Configure an import
 
-The first startup adds three unpublished examples that import CSV or XLSX from Nextcloud. Existing workflows with those IDs retain their settings. The [lab Compose configuration](lab/README.md) starts the Nextcloud service that these examples use.
+The first startup adds three unpublished examples that import CSV or XLSX from Nextcloud. The [lab Compose configuration](lab/README.md) starts the Nextcloud service that these examples use.
 
 The templates take connection and source configuration as inputs, including `nextcloud_url`, the WebDAV path, and destination table. See the [workflow input contract](services/n8n/workflows/README.md) for direct calls and trigger adapter configuration. No lab account or file is preconfigured.
 

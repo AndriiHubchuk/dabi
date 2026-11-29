@@ -402,6 +402,6 @@
     "saveDataSuccessExecution": "all",
     "saveManualExecutions": true
   },
-  "id": "BridgeImport001",
+  "id": "SharedImport001",
   "tags": []
 }

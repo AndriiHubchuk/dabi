@@ -40,6 +40,4 @@ For native scheduled execution or direct Nextcloud delivery, fill **Configure So
 
 The native schedule defaults to one minute; configure its interval in **Every Minute**. The native webhook route defaults to `nextcloud-import`; select a unique route and Header Auth credential in **Authenticated Nextcloud Event**, then register listeners for that route. These trigger settings are set before publishing, not per execution.
 
-Select the intended **Shared Import** workflow in each adapter's **Run Shared Import** node. Existing IDs keep the seeded templates linked; copies must select their own destination workflow. Credentials are bound to the deployed shared workflow. Use a separate deployed copy when a source needs different credentials.
-
-Startup preserves previously imported workflows. Import updated templates into drafts and configure their inputs and credentials before publishing; restarting alone does not replace saved workflows.
+Select the intended **Shared Import** workflow in each adapter's **Run Shared Import** node. Template IDs are `SharedImport001`, `Schedule001`, and `Webhook001`; the adapters reference `SharedImport001`. Copies must select their own destination workflow. Credentials are bound to the deployed shared workflow. Use a separate deployed copy when a source needs different credentials.

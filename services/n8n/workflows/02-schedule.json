@@ -86,7 +86,7 @@
         "workflowId": {
           "__rl": true,
           "mode": "list",
-          "value": "BridgeImport001",
+          "value": "SharedImport001",
           "cachedResultName": "Shared Import"
         },
         "workflowInputs": {
@@ -255,6 +255,6 @@
     "saveDataSuccessExecution": "all",
     "saveManualExecutions": true
   },
-  "id": "BridgeSchedule01",
+  "id": "Schedule001",
   "tags": []
 }

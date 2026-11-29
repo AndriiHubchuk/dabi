@@ -30,7 +30,7 @@ Store the n8n encryption key with your local backups and retain it across restar
 
 The PostgreSQL usernames come from `ANALYTICS_ADMIN_USER`, `ANALYTICS_WRITER_USER`, and `ANALYTICS_READER_USER`. The Nextcloud reader in the walkthrough is a separate account.
 
-The default project name is `dabi-lab`. To create a separate set of volumes, choose an unused `COMPOSE_PROJECT_NAME` in `.env` before startup. For an existing installation, retain its previous project name to reuse its volumes; see [existing deployments](../README.md#existing-deployments) for naming and webhook changes. When opening a new PowerShell session, return to `lab/` and define `Invoke-LabCompose` again.
+The default project name is `dabi-lab`. To create a separate set of volumes, choose an unused `COMPOSE_PROJECT_NAME` in `.env` before startup. When opening a new PowerShell session, return to `lab/` and define `Invoke-LabCompose` again.
 
 | Service | Browser URL | Internal URL | Named volume and application state |
 | --- | --- | --- | --- |
@@ -43,14 +43,14 @@ This lab uses its own Compose project and named volumes. The n8n and Metabase ho
 
 ## Prepare Nextcloud and the fixtures
 
-1. Sign in to Nextcloud with `NEXTCLOUD_ADMIN_USER` and `NEXTCLOUD_ADMIN_PASSWORD` from `.env`. From the account menu, open **Accounts** and create two ordinary users, `bridge_owner` and `bridge_reader`.
-2. Sign in as `bridge_owner`. In **Files**, create a folder called `Import Lab`, share it with `bridge_reader`, and set its permissions to view only. Disable editing, creating, deleting, and resharing if shown separately.
-3. Sign in as `bridge_reader` in a separate browser profile, accept the share if prompted, and confirm that **Files** shows `Import Lab`. Under **Personal settings → Security → Devices & sessions**, create an app password named **WebDAV import**. Use that password for the Basic Auth credential in n8n.
+1. Sign in to Nextcloud with `NEXTCLOUD_ADMIN_USER` and `NEXTCLOUD_ADMIN_PASSWORD` from `.env`. From the account menu, open **Accounts** and create two ordinary users, `owner` and `reader`.
+2. Sign in as `owner`. In **Files**, create a folder called `Import Lab`, share it with `reader`, and set its permissions to view only. Disable editing, creating, deleting, and resharing if shown separately.
+3. Sign in as `reader` in a separate browser profile, accept the share if prompted, and confirm that **Files** shows `Import Lab`. Under **Personal settings → Security → Devices & sessions**, create an app password named **WebDAV import**. Use that password for the Basic Auth credential in n8n.
 
-If Nextcloud reports **Error while creating device token**, sign in again as `bridge_reader` in a private browser window. Use the reader's current Nextcloud login password if prompted to confirm. If the web form still fails, use Nextcloud's interactive CLI and copy the generated app password into n8n. [Nextcloud account and token commands](https://docs.nextcloud.com/server/stable/admin_manual/occ_users.html)
+If Nextcloud reports **Error while creating device token**, sign in again as `reader` in a private browser window. Use the reader's current Nextcloud login password if prompted to confirm. If the web form still fails, use Nextcloud's interactive CLI and copy the generated app password into n8n. [Nextcloud account and token commands](https://docs.nextcloud.com/server/stable/admin_manual/occ_users.html)
 
 ```powershell
-Invoke-LabCompose exec --user www-data nextcloud php occ user:auth-tokens:add --name="WebDAV import" bridge_reader
+Invoke-LabCompose exec --user www-data nextcloud php occ user:auth-tokens:add --name="WebDAV import" reader
 ```
 
 ```powershell
@@ -67,14 +67,14 @@ The WebDAV check runs inside the n8n container. It expects `PROPFIND 207` with t
 
 Each trigger has a **Configure Source** node. Enter the plain filename in `file_name` and the destination table in `target_table`. The workflow URL-encodes the filename for the download. To generate fixtures with another name, pass `-FileName` to `New-Fixtures.ps1`. If the workbook is in another directory, update `source_folder` to the reader's URL-encoded WebDAV folder and, for the webhook, `event_folder` to the owner's literal folder. Enter both folder paths without a trailing slash. To test a custom reader path, pass `-Reader` and `-DavPath` to `Test-WebDav.ps1`. [Nextcloud WebDAV operations](https://docs.nextcloud.com/server/stable/developer_manual/client_apis/WebDAV/basic.html)
 
-The templates have no lab-specific defaults. For this walkthrough, configure both adapters with `nextcloud_url=http://nextcloud`, `source_folder=/remote.php/dav/files/bridge_reader/Import%20Lab`, `file_name=sales.xlsx`, and `target_table=orders`. For the webhook, also set `event_folder=/bridge_owner/files/Import Lab`. Keep `csv_delimiter=;` and `sheet_name` blank. Replace the input expressions in **Configure Source** with these lab values for native trigger execution, or supply the fields through **Configured Request** when calling from another workflow. See the [input contract](../services/n8n/workflows/README.md).
+The templates have no lab-specific defaults. For this walkthrough, configure both adapters with `nextcloud_url=http://nextcloud`, `source_folder=/remote.php/dav/files/reader/Import%20Lab`, `file_name=sales.xlsx`, and `target_table=orders`. For the webhook, also set `event_folder=/owner/files/Import Lab`. Keep `csv_delimiter=;` and `sheet_name` blank. Replace the input expressions in **Configure Source** with these lab values for native trigger execution, or supply the fields through **Configured Request** when calling from another workflow. See the [input contract](../services/n8n/workflows/README.md).
 
 Assign a different target table to each independent file. Triggers with the same target table replace the same snapshot.
 
 ## Configure and publish the n8n workflows
 
 1. Open n8n and create the initial n8n owner account. The three shared workflows from [`../services/n8n/workflows/`](../services/n8n/workflows/) are already available as unpublished workflows. The startup import runs once for each n8n state volume and skips any existing workflow with the same ID.
-2. Open **Shared Import**. In **Download Workbook**, create a **Basic Auth** credential with username `bridge_reader` and its Nextcloud app password. In **Read Published Revision**, create a **Postgres** credential with host `postgres`, port `5432`, database `ANALYTICS_DB` (default `analytics`), user `ANALYTICS_WRITER_USER`, and password `ANALYTICS_WRITER_PASSWORD`. Use SSL **Disable** for the internal lab. Select the same credential in **Publish Snapshot**.
+2. Open **Shared Import**. In **Download Workbook**, create a **Basic Auth** credential with username `reader` and its Nextcloud app password. In **Read Published Revision**, create a **Postgres** credential with host `postgres`, port `5432`, database `ANALYTICS_DB` (default `analytics`), user `ANALYTICS_WRITER_USER`, and password `ANALYTICS_WRITER_PASSWORD`. Use SSL **Disable** for the internal lab. Select the same credential in **Publish Snapshot**.
 3. Save and publish **Shared Import** before publishing either trigger. In each trigger workflow's **Run Shared Import** node, confirm it selects **Shared Import**, maps `nextcloud_url`, `trigger_name`, `source_path`, `target_table`, and the parser settings, and waits for completion. Reselect the sub-workflow if the editor requires it.
 4. Publish **Schedule**. The default interval is one minute. Change the interval in **Every Minute** and republish to apply it. `WORKFLOW_TIMEZONE` sets the instance default timezone.
 5. Open **Executions**, wait for a successful scheduled run, and inspect **Run Shared Import**. It returns `trigger_name`, `file_version`, `status`, and `row_count`. Expect `published` with two rows, then `unchanged` with two rows on the next execution. Failed executions show the failing node and retain the results of completed stages. With a failed download, no downloaded file version exists.
@@ -84,8 +84,6 @@ The import selects the parser from the filename extension. In **Configure Source
 Each column gets its type from all nonblank values. The validator recognizes ISO and `DD.MM.YYYY` dates, local dates with times, and numbers with a decimal point or comma. Mixed columns become text. Numeric strings become `numeric`, so use an explicit text mapping in a custom workflow if identifiers must retain leading zeros. The version check combines the download ETag or SHA-256 with the effective parser settings. Changing the delimiter or sheet selection makes the file eligible for reimport.
 
 Duplicate **Schedule** to import another file. For example, upload [catalog.csv](samples/catalog.csv) to **Import Lab**, set `file_name=catalog.csv` and `target_table=catalog`, and publish the copy. All copies can share **Shared Import** and its credentials. To run a parallel webhook copy, set a unique **Webhook** path and register Nextcloud listeners with `-WebhookPath` and the matching full `-OwnerPath`.
-
-If an earlier version of the workflows is already present, startup preserves it. To use the updated templates as well, import the JSON into new drafts in the editor, select the intended shared workflow in each caller, and reuse your credentials. For PostgreSQL volumes initialized before timestamp support was added, follow the [database upgrade instructions](../services/postgres/README.md#update-an-existing-database).
 
 n8n queues production executions one at a time and each parent waits for its shared import to finish. PostgreSQL locks the snapshot row for the target table, checks the revision read before downloading, and replaces the rows and provenance in one transaction. A manual execution that loses a revision race returns `stale`. Start a fresh execution to read the current file again. A failed download, validation, or SQL transaction leaves the previous snapshot queryable. [n8n concurrency control](https://docs.n8n.io/hosting/scaling/concurrency-control/)
 
@@ -163,7 +161,7 @@ UPDATE data.orders SET amount = amount WHERE false; -- Expect permission denied
 | Wrong host, connection refused, or invalid trusted domain | Use service DNS names and container ports inside Compose. Nextcloud trusts `nextcloud`, `localhost`, and loopback. Check `Invoke-LabCompose ps` and the service logs. |
 | Webhook 404 or auth error | Publish the webhook and use its production path. Check the internal destination, the header name and value, and the synthetic request. |
 | Synthetic works, real event absent | Check the listener list, owner event path, enabled app, Cron mode, and `allow_local_remote_servers`. Run `php -f cron.php` as shown above and inspect the Nextcloud log at `/var/www/html/data/nextcloud.log`. |
-| PostgreSQL is unhealthy or login fails | Run `Invoke-LabCompose logs postgres`. Check initialization, database name and role password, TCP host `postgres`, and whether a previous volume predates your environment settings. |
+| PostgreSQL is unhealthy or login fails | Run `Invoke-LabCompose logs postgres`. Check initialization, database name and role password, and TCP host `postgres`. |
 | File rejected | Check the CSV delimiter or XLSX sheet selection and confirm the first record contains unique headers. Open the failed child execution to see the validation message. |
 
 See [VERIFICATION.md](VERIFICATION.md) for the recorded implementation checks.

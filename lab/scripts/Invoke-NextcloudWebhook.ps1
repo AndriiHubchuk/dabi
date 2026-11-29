@@ -3,8 +3,8 @@ param(
     [string]$NextcloudUrl = 'http://localhost:8080',
     [string]$N8nUrl = 'http://localhost:5678',
     [ValidatePattern('^[a-zA-Z0-9_-]+$')] [string]$WebhookPath = 'sales',
-    [string]$OwnerPath = '/bridge_owner/files/Import Lab/sales.xlsx',
-    [string]$AdminUser = 'bridge_admin',
+    [string]$OwnerPath = '/owner/files/Import Lab/sales.xlsx',
+    [string]$AdminUser = 'admin',
     [switch]$IgnoreFile
 )
 $ErrorActionPreference = 'Stop'

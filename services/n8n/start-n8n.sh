@@ -1,5 +1,5 @@
 #!/bin/sh
 set -eu
 
-node /opt/dabi/seed-workflows.mjs
+node /opt/n8n/seed-workflows.mjs
 exec /docker-entrypoint.sh "$@"

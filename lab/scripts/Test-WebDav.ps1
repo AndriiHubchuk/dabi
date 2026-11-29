@@ -1,5 +1,5 @@
 param(
-    [string]$Reader = 'bridge_reader',
+    [string]$Reader = 'reader',
     [string]$DavPath
 )
 $ErrorActionPreference = 'Stop'

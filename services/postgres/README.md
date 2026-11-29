@@ -22,22 +22,6 @@ An envelope can include `source_path`, `file_version`, `trigger_name`, and `revi
 
 The role in `ANALYTICS_WRITER_USER` can read snapshot metadata and call the function. The role in `ANALYTICS_READER_USER` can read the metadata and imported tables, including newly created or rebuilt tables.
 
-## Update an existing database
-
-An initialized volume keeps the installed function when the container restarts. To add timestamp support, replace only the function definition as the PostgreSQL bootstrap user. The command below preserves tables, snapshots, and role grants. Run it from the repository root for the main stack.
-
-```powershell
-$sql = Get-Content -Raw services/postgres/01-analytics.sql
-$definition = [regex]::Match($sql, '(?ms)^CREATE FUNCTION data\.publish_snapshot\b.*?^\$\$;')
-if (!$definition.Success) { throw 'Snapshot function definition not found.' }
-$admin = Read-Host 'ANALYTICS_ADMIN_USER'
-$database = Read-Host 'ANALYTICS_DB'
-($definition.Value -replace '^CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION') |
-    docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U $admin -d $database
-```
-
-For the lab, use `../services/postgres/01-analytics.sql` from `lab/` and replace `docker compose` with `Invoke-LabCompose`. Use the usernames and database from the environment file that initialized that stack.
-
 ## Verification
 
 The bootstrap SQL was tested on fresh PostgreSQL 19 containers. Checks covered independent destinations, an empty typed destination, row replacement, table rebuilds, stale revisions, and rollback after a failed rebuild. A separate run used custom names for all three roles and verified that the reader could select rebuilt tables and had neither UPDATE nor function execution privileges.

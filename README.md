@@ -18,7 +18,7 @@ The lab uses separate host ports and can run alongside the main deployment. Afte
 
 ## Start the services
 
-All services use published images; no image build is required. Compose mounts the n8n startup scripts and workflows read-only from `services/n8n/`, so keep those files available when starting the stack. PostgreSQL uses `postgres:17-bookworm`.
+All services use published images; no image build is required. Compose mounts the n8n startup scripts and workflows read-only from `services/n8n/`, so keep those files available when starting the stack. PostgreSQL uses `postgres:17`.
 
 Use Docker with Linux containers and Docker Compose v2 or later. From the repository root, copy the environment template if you do not already have an `.env`.
 

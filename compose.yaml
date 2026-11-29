@@ -30,7 +30,7 @@ services:
       retries: 20
 
   postgres:
-    image: postgres:17-bookworm
+    image: postgres:17
     environment:
       POSTGRES_DB: ${ANALYTICS_DB:?Set ANALYTICS_DB}
       POSTGRES_USER: ${ANALYTICS_ADMIN_USER:?Set ANALYTICS_ADMIN_USER}

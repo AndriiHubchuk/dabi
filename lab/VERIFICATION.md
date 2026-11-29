@@ -14,7 +14,7 @@ Validated both Compose configurations and the mount from `lab/workflows/`. Regen
 
 ## Original integration lab
 
-This section preserves the commands and results from the earlier fixed-table implementation. Use the [current lab README](README.md) for setup, and the [PostgreSQL documentation](../services/postgres/README.md#verification) for verification of the current role configuration.
+This section preserves the commands, historical names, and results from the earlier fixed-table implementation. Use the [current lab README](README.md) for setup, and the [PostgreSQL documentation](../services/postgres/README.md#verification) for verification of the current role configuration.
 
 Docker Desktop with Linux containers and Docker Compose v5.6.1, 2026-11-20. The Docker engine was initially stopped and required execution outside the workspace sandbox. The checks below ran after it started.
 

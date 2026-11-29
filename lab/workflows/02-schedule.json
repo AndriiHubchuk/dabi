@@ -1,5 +1,5 @@
 {
-  "name": "Bridge - Schedule",
+  "name": "Schedule",
   "nodes": [
     {
       "parameters": {
@@ -40,7 +40,7 @@
             {
               "id": "8938d5f0-71e6-478e-9cca-000000000012",
               "name": "source_folder",
-              "value": "/remote.php/dav/files/bridge_reader/Bridge%20Lab",
+              "value": "/remote.php/dav/files/bridge_reader/Import%20Lab",
               "type": "string"
             },
             {
@@ -81,7 +81,7 @@
           "__rl": true,
           "mode": "list",
           "value": "BridgeImport001",
-          "cachedResultName": "Bridge - Shared Import"
+          "cachedResultName": "Shared Import"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",

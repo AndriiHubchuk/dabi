@@ -2,14 +2,14 @@ param(
     [Parameter(Mandatory)] [ValidateSet('Register', 'Synthetic')] [string]$Action,
     [string]$NextcloudUrl = 'http://localhost:8080',
     [string]$N8nUrl = 'http://localhost:5678',
-    [ValidatePattern('^[a-zA-Z0-9_-]+$')] [string]$WebhookPath = 'source-bridge-sales',
-    [string]$OwnerPath = '/bridge_owner/files/Bridge Lab/sales.xlsx',
+    [ValidatePattern('^[a-zA-Z0-9_-]+$')] [string]$WebhookPath = 'sales',
+    [string]$OwnerPath = '/bridge_owner/files/Import Lab/sales.xlsx',
     [string]$AdminUser = 'bridge_admin',
     [switch]$IgnoreFile
 )
 $ErrorActionPreference = 'Stop'
 $secret = [PSCredential]::new('webhook', (Read-Host 'Webhook header secret' -AsSecureString))
-$header = @{ 'X-Source-Bridge-Token' = $secret.GetNetworkCredential().Password }
+$header = @{ 'X-Webhook-Token' = $secret.GetNetworkCredential().Password }
 $prefix = 'OCP\Files\Events\Node\Node'
 if ($Action -eq 'Synthetic') {
     $path = if ($IgnoreFile) { "$OwnerPath.ignored" } else { $OwnerPath }

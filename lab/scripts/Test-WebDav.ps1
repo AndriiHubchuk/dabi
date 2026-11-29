@@ -3,7 +3,7 @@ param(
     [string]$DavPath
 )
 $ErrorActionPreference = 'Stop'
-if (!$DavPath) { $DavPath = '/remote.php/dav/files/' + [Uri]::EscapeDataString($Reader) + '/Bridge%20Lab/sales.xlsx' }
+if (!$DavPath) { $DavPath = '/remote.php/dav/files/' + [Uri]::EscapeDataString($Reader) + '/Import%20Lab/sales.xlsx' }
 $password = Read-Host 'Nextcloud reader app password' -AsSecureString
 $credential = [PSCredential]::new($Reader, $password)
 $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(

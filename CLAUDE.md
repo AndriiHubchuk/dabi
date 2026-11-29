@@ -67,8 +67,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ---
 
-# Project context — source-bridge (read this before working)
+# Project context
 
-Source Bridge collects data from any source supported by an n8n workflow and publishes it to PostgreSQL for analysis in Metabase. Each workflow handles source-specific retrieval, parsing, and validation. PostgreSQL tracks the latest published snapshot per destination table in the `data` schema.
+Data Bridge (`dabi`) collects data from any source supported by an n8n workflow and publishes it to PostgreSQL for analysis in Metabase. Each workflow handles source-specific retrieval, parsing, and validation. PostgreSQL tracks the latest published snapshot per destination table in the `data` schema.
 
 The root Compose file runs n8n, PostgreSQL, and Metabase. Shared service files live under `services/`. The lab Compose overlay adds Nextcloud for the CSV and XLSX examples in `lab/`, alongside the sample workflows, fixtures, and setup guide. n8n seeds the sample workflows once per state volume as unpublished workflows.

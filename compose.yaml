@@ -1,4 +1,4 @@
-name: source-bridge
+name: dabi
 
 services:
   n8n:

@@ -1,6 +1,8 @@
-# Source Bridge
+# Data Bridge
 
-Source Bridge collects data from sources supported by n8n and publishes it to PostgreSQL for analysis in Metabase. Each destination has its own snapshot, so sources can be imported independently.
+Short name: `dabi`.
+
+Collect data from sources supported by n8n and publish it to PostgreSQL for analysis in Metabase. Each destination has its own snapshot, so sources can be imported independently.
 
 ## Repository layout
 
@@ -42,6 +44,12 @@ docker compose ps
 | Metabase | `http://localhost:3000` | `http://metabase:3000` | `metabase_state` holds the local H2 application database. |
 
 The ports bind to loopback. The app state stores suit a local deployment. `docker compose stop` stops the services and preserves their volumes. Start them again with `docker compose up -d --wait`. Use `docker compose down` to remove containers and the network while preserving named volumes. Adding `--volumes` deletes the selected Compose project's persistent data.
+
+## Existing deployments
+
+The default Compose project name is now `dabi` (`dabi-lab` for the lab). Compose uses this name to select containers and named volumes. To keep an existing deployment's state, set `COMPOSE_PROJECT_NAME` to its previous value in `.env` before starting it with the updated files. Renaming the project does not migrate existing volumes.
+
+Existing workflow IDs, account names, and the previous import marker remain compatible. Seeded workflows retain their saved names and settings. The lab now uses **Import Lab**, **WebDAV import**, the webhook path `sales`, and the header `X-Webhook-Token`. For an existing lab, either keep its saved folder paths, webhook path, and header consistently in workflows and helper-script configuration, or update the workflows, shared folder, credential, and registered listeners together. The webhook helper accepts `-OwnerPath` and `-WebhookPath`; change its header key if retaining the previous header.
 
 ## Image pins
 

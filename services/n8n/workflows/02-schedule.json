@@ -26,9 +26,15 @@
         "assignments": {
           "assignments": [
             {
+              "id": "7fa002f6-f515-49fd-8777-1df34adea381",
+              "name": "nextcloud_url",
+              "value": "={{ $json.nextcloud_url ?? \"\" }}",
+              "type": "string"
+            },
+            {
               "id": "7fa002f6-f515-49fd-8777-1df34adea37c",
               "name": "file_name",
-              "value": "sales.xlsx",
+              "value": "={{ $json.file_name ?? \"\" }}",
               "type": "string"
             },
             {
@@ -40,25 +46,25 @@
             {
               "id": "8938d5f0-71e6-478e-9cca-000000000012",
               "name": "source_folder",
-              "value": "/remote.php/dav/files/bridge_reader/Import%20Lab",
+              "value": "={{ $json.source_folder ?? \"\" }}",
               "type": "string"
             },
             {
               "id": "420fe8a7-b7fe-407f-b3f8-0bed53e74a93",
               "name": "target_table",
-              "value": "orders",
+              "value": "={{ $json.target_table ?? \"\" }}",
               "type": "string"
             },
             {
               "id": "7fa002f6-f515-49fd-8777-1df34adea373",
               "name": "csv_delimiter",
-              "value": ";",
+              "value": "={{ $json.csv_delimiter ?? \";\" }}",
               "type": "string"
             },
             {
               "id": "7fa002f6-f515-49fd-8777-1df34adea374",
               "name": "sheet_name",
-              "value": "",
+              "value": "={{ $json.sheet_name ?? \"\" }}",
               "type": "string"
             }
           ]
@@ -90,10 +96,20 @@
             "source_path": "={{ $json.source_folder + '/' + encodeURIComponent($json.file_name) }}",
             "target_table": "={{ $json.target_table }}",
             "csv_delimiter": "={{ $json.csv_delimiter }}",
-            "sheet_name": "={{ $json.sheet_name }}"
+            "sheet_name": "={{ $json.sheet_name }}",
+            "nextcloud_url": "={{ $json.nextcloud_url }}"
           },
           "matchingColumns": [],
           "schema": [
+            {
+              "id": "nextcloud_url",
+              "displayName": "nextcloud_url",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": false,
+              "type": "string"
+            },
             {
               "id": "trigger_name",
               "displayName": "trigger_name",
@@ -155,6 +171,46 @@
       ],
       "id": "8938d5f0-71e6-478e-9cca-000000000012",
       "name": "Run Shared Import"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "nextcloud_url",
+              "type": "string"
+            },
+            {
+              "name": "file_name",
+              "type": "string"
+            },
+            {
+              "name": "source_folder",
+              "type": "string"
+            },
+            {
+              "name": "target_table",
+              "type": "string"
+            },
+            {
+              "name": "csv_delimiter",
+              "type": "string"
+            },
+            {
+              "name": "sheet_name",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        -200
+      ],
+      "id": "7fa002f6-f515-49fd-8777-1df34adea382",
+      "name": "Configured Request"
     }
   ],
   "connections": {
@@ -174,6 +230,17 @@
         [
           {
             "node": "Run Shared Import",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configured Request": {
+      "main": [
+        [
+          {
+            "node": "Configure Source",
             "type": "main",
             "index": 0
           }

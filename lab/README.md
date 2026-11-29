@@ -67,13 +67,15 @@ The WebDAV check runs inside the n8n container. It expects `PROPFIND 207` with t
 
 Each trigger has a **Configure Source** node. Enter the plain filename in `file_name` and the destination table in `target_table`. The workflow URL-encodes the filename for the download. To generate fixtures with another name, pass `-FileName` to `New-Fixtures.ps1`. If the workbook is in another directory, update `source_folder` to the reader's URL-encoded WebDAV folder and, for the webhook, `event_folder` to the owner's literal folder. Enter both folder paths without a trailing slash. To test a custom reader path, pass `-Reader` and `-DavPath` to `Test-WebDav.ps1`. [Nextcloud WebDAV operations](https://docs.nextcloud.com/server/stable/developer_manual/client_apis/WebDAV/basic.html)
 
-Set `target_table` in **Configure Source**. The sample workflows default to `orders`. Assign a different target table to each independent file. Triggers with the same target table replace the same snapshot.
+The templates have no lab-specific defaults. For this walkthrough, configure both adapters with `nextcloud_url=http://nextcloud`, `source_folder=/remote.php/dav/files/bridge_reader/Import%20Lab`, `file_name=sales.xlsx`, and `target_table=orders`. For the webhook, also set `event_folder=/bridge_owner/files/Import Lab`. Keep `csv_delimiter=;` and `sheet_name` blank. Replace the input expressions in **Configure Source** with these lab values for native trigger execution, or supply the fields through **Configured Request** when calling from another workflow. See the [input contract](../services/n8n/workflows/README.md).
+
+Assign a different target table to each independent file. Triggers with the same target table replace the same snapshot.
 
 ## Configure and publish the n8n workflows
 
-1. Open n8n and create the initial n8n owner account. The three example workflows are already available as unpublished workflows. The startup import runs once for each n8n state volume and skips any existing workflow with the same ID.
+1. Open n8n and create the initial n8n owner account. The three shared workflows from [`../services/n8n/workflows/`](../services/n8n/workflows/) are already available as unpublished workflows. The startup import runs once for each n8n state volume and skips any existing workflow with the same ID.
 2. Open **Shared Import**. In **Download Workbook**, create a **Basic Auth** credential with username `bridge_reader` and its Nextcloud app password. In **Read Published Revision**, create a **Postgres** credential with host `postgres`, port `5432`, database `ANALYTICS_DB` (default `analytics`), user `ANALYTICS_WRITER_USER`, and password `ANALYTICS_WRITER_PASSWORD`. Use SSL **Disable** for the internal lab. Select the same credential in **Publish Snapshot**.
-3. Save and publish **Shared Import** before publishing either trigger. In each trigger workflow's **Run Shared Import** node, confirm it selects **Shared Import**, maps `trigger_name`, `source_path`, and `target_table`, and waits for completion. Reselect the sub-workflow if the editor requires it.
+3. Save and publish **Shared Import** before publishing either trigger. In each trigger workflow's **Run Shared Import** node, confirm it selects **Shared Import**, maps `nextcloud_url`, `trigger_name`, `source_path`, `target_table`, and the parser settings, and waits for completion. Reselect the sub-workflow if the editor requires it.
 4. Publish **Schedule**. The default interval is one minute. Change the interval in **Every Minute** and republish to apply it. `WORKFLOW_TIMEZONE` sets the instance default timezone.
 5. Open **Executions**, wait for a successful scheduled run, and inspect **Run Shared Import**. It returns `trigger_name`, `file_version`, `status`, and `row_count`. Expect `published` with two rows, then `unchanged` with two rows on the next execution. Failed executions show the failing node and retain the results of completed stages. With a failed download, no downloaded file version exists.
 
@@ -89,7 +91,7 @@ n8n queues production executions one at a time and each parent waits for its sha
 
 ## Register and test the Nextcloud webhook
 
-1. Unpublish **Schedule** to isolate the test. Open **Nextcloud Webhook**, create a **Header Auth** credential in **Authenticated Nextcloud Event**, set its name to `X-Webhook-Token`, and paste the generated secret as the value. Save and publish the workflow.
+1. Unpublish **Schedule** to isolate the test. Open **Nextcloud Webhook**, set the path in **Authenticated Nextcloud Event** to `sales` for this walkthrough (the universal template uses `nextcloud-import`), create a **Header Auth** credential, set its name to `X-Webhook-Token`, and paste the generated secret as the value. Save and publish the workflow.
 2. Enable the Nextcloud app, choose Cron background jobs, and allow the lab's Nextcloud container to call the private n8n endpoint.
 
 ```powershell

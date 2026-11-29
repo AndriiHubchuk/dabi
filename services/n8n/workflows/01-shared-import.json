@@ -6,6 +6,10 @@
         "workflowInputs": {
           "values": [
             {
+              "name": "nextcloud_url",
+              "type": "string"
+            },
+            {
               "name": "trigger_name",
               "type": "string"
             },
@@ -39,6 +43,19 @@
     },
     {
       "parameters": {
+        "jsCode": "const request = $input.first().json;\nfor (const field of ['nextcloud_url', 'source_path', 'target_table', 'trigger_name']) {\n  if (typeof request[field] !== 'string' || !request[field].trim()) {\n    throw new Error('Missing required input: ' + field);\n  }\n}\nconst nextcloud_url = request.nextcloud_url.trim().replace(/\\/+$/, '');\nif (!/^https?:\\/\\/[^/?#@\\s]+(?:\\/[^?#\\s]*)?$/.test(nextcloud_url)) {\n  throw new Error('nextcloud_url must be an HTTP(S) base URL without credentials, query, or fragment.');\n}\nconst source_path = request.source_path;\nif (!source_path.startsWith('/') || source_path.startsWith('//') || /[?#\\s]/.test(source_path)\n    || source_path.split('/').some(part => part === '.' || part === '..')) {\n  throw new Error('source_path must be a URL-encoded absolute path without query, fragment, or dot segments.');\n}\nif (!/^[a-z_][a-z0-9_]{0,62}$/.test(request.target_table) || request.target_table === 'snapshot') {\n  throw new Error('target_table must be a valid destination name other than snapshot.');\n}\nfor (const field of ['csv_delimiter', 'sheet_name']) {\n  if (request[field] != null && typeof request[field] !== 'string') throw new Error(field + ' must be a string.');\n}\nconst format = source_path.split('.').at(-1).toLowerCase();\nif (format !== 'csv' && format !== 'xlsx') {\n  throw new Error('Unsupported source file. Use a .csv or .xlsx file.');\n}\n\nconst csv_delimiter = format === 'csv' ? (request.csv_delimiter || ';') : '';\nconst sheet_name = format === 'xlsx' ? (request.sheet_name || '').trim() : '';\nif (format === 'csv' && (csv_delimiter.length !== 1 || /[\"\\r\\n]/.test(csv_delimiter))) {\n  throw new Error('CSV delimiter must be one character other than a quote or line break.');\n}\nreturn [{ json: { ...request, nextcloud_url, source_path, format, csv_delimiter, sheet_name, download_url: nextcloud_url + source_path } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        110,
+        -180
+      ],
+      "id": "7fa002f6-f515-49fd-8777-1df34adea380",
+      "name": "Validate Request"
+    },
+    {
+      "parameters": {
         "resource": "database",
         "operation": "executeQuery",
         "query": "SELECT COALESCE(s.revision, 0)::text AS revision, s.source_path, s.file_version, COALESCE(s.row_count, 0) AS row_count FROM (VALUES ($1::text)) AS target(table_name) LEFT JOIN data.snapshot AS s USING (table_name)",
@@ -58,7 +75,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ 'http://nextcloud/' + $('Import Request').first().json.source_path.replace(/^\\/+/, '') }}",
+        "url": "={{ $('Validate Request').first().json.download_url }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBasicAuth",
         "options": {
@@ -88,7 +105,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first();\nconst snapshot = $('Read Published Revision').first().json;\nconst request = $('Import Request').first().json;\nconst { trigger_name, source_path } = request;\nconst format = source_path.split('.').at(-1).toLowerCase();\nif (format !== 'csv' && format !== 'xlsx') {\n  throw new Error('Unsupported source file. Use a .csv or .xlsx file.');\n}\n\nconst csv_delimiter = format === 'csv' ? (request.csv_delimiter || ';') : '';\nconst sheet_name = format === 'xlsx' ? (request.sheet_name || '').trim() : '';\nif (format === 'csv' && (csv_delimiter.length !== 1 || /[\"\\r\\n]/.test(csv_delimiter))) {\n  throw new Error('CSV delimiter must be one character other than a quote or line break.');\n}\n\nconst { createHash } = require('crypto');\nconst etag = input.json.headers?.etag;\nconst version = etag ? 'etag:' + etag : 'sha256:' + createHash('sha256')\n  .update(await this.helpers.getBinaryDataBuffer(0, 'data')).digest('hex');\n// Make parser changes and source settings invalidate the old snapshot, even for the same bytes.\nconst parsing = createHash('sha256')\n  .update(JSON.stringify(['tabular-v1', format, csv_delimiter, sheet_name])).digest('hex');\nconst file_version = version + ':parser:' + parsing;\n\nreturn [{\n  json: {\n    trigger_name, source_path, file_version, revision: snapshot.revision,\n    format, csv_delimiter, sheet_name,\n    unchanged: snapshot.source_path === source_path && snapshot.file_version === file_version,\n    row_count: snapshot.row_count,\n  },\n  binary: input.binary,\n}];"
+        "jsCode": "const input = $input.first();\nconst snapshot = $('Read Published Revision').first().json;\nconst request = $('Validate Request').first().json;\nconst { trigger_name, source_path } = request;\nconst { format, csv_delimiter, sheet_name } = request;\n\nconst { createHash } = require('crypto');\nconst etag = input.json.headers?.etag;\nconst version = etag ? 'etag:' + etag : 'sha256:' + createHash('sha256')\n  .update(await this.helpers.getBinaryDataBuffer(0, 'data')).digest('hex');\n// Make parser changes and source settings invalidate the old snapshot, even for the same bytes.\nconst parsing = createHash('sha256')\n  .update(JSON.stringify(['tabular-v2', request.download_url, format, csv_delimiter, sheet_name])).digest('hex');\nconst file_version = version + ':parser:' + parsing;\n\nreturn [{\n  json: {\n    trigger_name, source_path, file_version, revision: snapshot.revision,\n    format, csv_delimiter, sheet_name,\n    unchanged: snapshot.source_path === source_path && snapshot.file_version === file_version,\n    row_count: snapshot.row_count,\n  },\n  binary: input.binary,\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -222,7 +239,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const meta = $('Identify Download').first().json;\nconst { target_table } = $('Import Request').first().json;\nconst [headerRow, ...records] = $input.all().map(item => item.json.row);\n\nif (!Array.isArray(headerRow) || !headerRow.length) {\n  throw new Error('Expected a header row in the first record.');\n}\n\nconst headers = Array.from(headerRow, (value, index) => {\n  const header = typeof value === 'string' ? value.replace(/^\\uFEFF/, '').trim() : '';\n  if (!header || header.includes('\\0') || Buffer.byteLength(header, 'utf8') > 63) {\n    throw new Error('Invalid header in column ' + (index + 1) + '. Use 1 to 63 UTF-8 bytes.');\n  }\n  return header;\n});\nif (new Set(headers).size !== headers.length) {\n  throw new Error('The file contains duplicate column names.');\n}\n\nconst blank = value => value == null || (typeof value === 'string' && !value.trim());\nconst rows = [];\nfor (const [index, cells] of records.entries()) {\n  if (!Array.isArray(cells) || cells.slice(headers.length).some(value => !blank(value))) {\n    throw new Error('Record ' + (index + 2) + ' has values without headers or could not be read.');\n  }\n  if (cells.every(blank)) continue;\n  rows.push(Object.fromEntries(headers.map((header, column) => [\n    header, blank(cells[column]) ? null : cells[column],\n  ])));\n}\nif (!rows.length) throw new Error('The file contains no data rows. Snapshot was not replaced.');\n\nfunction parseDate(value) {\n  if (typeof value !== 'string') return null;\n  // XLSX native date cells arrive as ISO UTC strings. Excel's dates carry no timezone.\n  const input = meta.format === 'xlsx' ? value.trim().replace(/Z$/, '') : value.trim();\n  const match = /^(\\d{4})-(\\d{2})-(\\d{2})(?:[T ](\\d{2}):(\\d{2})(?::(\\d{2})(\\.\\d{1,6})?)?)?$/.exec(input)\n    ?? /^(\\d{2})\\.(\\d{2})\\.(\\d{4})(?: (\\d{2}):(\\d{2})(?::(\\d{2})(\\.\\d{1,6})?)?)?$/.exec(input);\n  if (!match) return null;\n\n  const [, first, month, third, hour, minute, second = '00', fraction = ''] = match;\n  const [year, day] = first.length === 4 ? [first, third] : [third, first];\n  const date = year + '-' + month + '-' + day;\n  const parsed = new Date(date + 'T00:00:00Z');\n  if (year === '0000' || !Number.isFinite(parsed.getTime())\n      || parsed.toISOString().slice(0, 10) !== date) return null;\n  if (hour === undefined || (meta.format === 'xlsx' && /T00:00:00\\.000Z$/.test(value))) {\n    return { date };\n  }\n  if (+hour > 23 || +minute > 59 || +second > 59) return null;\n  return { date, timestamp: date + ' ' + hour + ':' + minute + ':' + second + fraction };\n}\n\nconst numeric = value => typeof value === 'number' ? Number.isFinite(value)\n  : typeof value === 'string' && /^[+-]?\\d+(?:[.,]\\d+)?$/.test(value.trim());\nconst columns = Object.fromEntries(headers.map(header => {\n  const present = rows.filter(row => row[header] !== null);\n  const dates = present.map(row => parseDate(row[header]));\n  if (present.length && dates.every(Boolean)) {\n    const hasTime = dates.some(date => date.timestamp);\n    present.forEach((row, index) => {\n      const date = dates[index];\n      row[header] = hasTime ? (date.timestamp ?? date.date + ' 00:00:00') : date.date;\n    });\n    return [header, hasTime ? 'timestamp without time zone' : 'date'];\n  }\n  if (present.length && present.every(row => numeric(row[header]))) {\n    for (const row of present) row[header] = String(row[header]).trim().replace(',', '.');\n    return [header, 'numeric'];\n  }\n  if (present.length && present.every(row => typeof row[header] === 'boolean')) {\n    return [header, 'boolean'];\n  }\n  for (const row of present) row[header] = String(row[header]);\n  return [header, 'text'];\n}));\n\nconst { trigger_name, source_path, file_version, revision } = meta;\nreturn [{ json: { target_table, payload: { trigger_name, source_path, file_version, revision, columns, rows } } }];"
+        "jsCode": "const meta = $('Identify Download').first().json;\nconst { target_table } = $('Validate Request').first().json;\nconst [headerRow, ...records] = $input.all().map(item => item.json.row);\n\nif (!Array.isArray(headerRow) || !headerRow.length) {\n  throw new Error('Expected a header row in the first record.');\n}\n\nconst headers = Array.from(headerRow, (value, index) => {\n  const header = typeof value === 'string' ? value.replace(/^\\uFEFF/, '').trim() : '';\n  if (!header || header.includes('\\0') || Buffer.byteLength(header, 'utf8') > 63) {\n    throw new Error('Invalid header in column ' + (index + 1) + '. Use 1 to 63 UTF-8 bytes.');\n  }\n  return header;\n});\nif (new Set(headers).size !== headers.length) {\n  throw new Error('The file contains duplicate column names.');\n}\n\nconst blank = value => value == null || (typeof value === 'string' && !value.trim());\nconst rows = [];\nfor (const [index, cells] of records.entries()) {\n  if (!Array.isArray(cells) || cells.slice(headers.length).some(value => !blank(value))) {\n    throw new Error('Record ' + (index + 2) + ' has values without headers or could not be read.');\n  }\n  if (cells.every(blank)) continue;\n  rows.push(Object.fromEntries(headers.map((header, column) => [\n    header, blank(cells[column]) ? null : cells[column],\n  ])));\n}\nif (!rows.length) throw new Error('The file contains no data rows. Snapshot was not replaced.');\n\nfunction parseDate(value) {\n  if (typeof value !== 'string') return null;\n  // XLSX native date cells arrive as ISO UTC strings. Excel's dates carry no timezone.\n  const input = meta.format === 'xlsx' ? value.trim().replace(/Z$/, '') : value.trim();\n  const match = /^(\\d{4})-(\\d{2})-(\\d{2})(?:[T ](\\d{2}):(\\d{2})(?::(\\d{2})(\\.\\d{1,6})?)?)?$/.exec(input)\n    ?? /^(\\d{2})\\.(\\d{2})\\.(\\d{4})(?: (\\d{2}):(\\d{2})(?::(\\d{2})(\\.\\d{1,6})?)?)?$/.exec(input);\n  if (!match) return null;\n\n  const [, first, month, third, hour, minute, second = '00', fraction = ''] = match;\n  const [year, day] = first.length === 4 ? [first, third] : [third, first];\n  const date = year + '-' + month + '-' + day;\n  const parsed = new Date(date + 'T00:00:00Z');\n  if (year === '0000' || !Number.isFinite(parsed.getTime())\n      || parsed.toISOString().slice(0, 10) !== date) return null;\n  if (hour === undefined || (meta.format === 'xlsx' && /T00:00:00\\.000Z$/.test(value))) {\n    return { date };\n  }\n  if (+hour > 23 || +minute > 59 || +second > 59) return null;\n  return { date, timestamp: date + ' ' + hour + ':' + minute + ':' + second + fraction };\n}\n\nconst numeric = value => typeof value === 'number' ? Number.isFinite(value)\n  : typeof value === 'string' && /^[+-]?\\d+(?:[.,]\\d+)?$/.test(value.trim());\nconst columns = Object.fromEntries(headers.map(header => {\n  const present = rows.filter(row => row[header] !== null);\n  const dates = present.map(row => parseDate(row[header]));\n  if (present.length && dates.every(Boolean)) {\n    const hasTime = dates.some(date => date.timestamp);\n    present.forEach((row, index) => {\n      const date = dates[index];\n      row[header] = hasTime ? (date.timestamp ?? date.date + ' 00:00:00') : date.date;\n    });\n    return [header, hasTime ? 'timestamp without time zone' : 'date'];\n  }\n  if (present.length && present.every(row => numeric(row[header]))) {\n    for (const row of present) row[header] = String(row[header]).trim().replace(',', '.');\n    return [header, 'numeric'];\n  }\n  if (present.length && present.every(row => typeof row[header] === 'boolean')) {\n    return [header, 'boolean'];\n  }\n  for (const row of present) row[header] = String(row[header]);\n  return [header, 'text'];\n}));\n\nconst { trigger_name, source_path, file_version, revision } = meta;\nreturn [{ json: { target_table, payload: { trigger_name, source_path, file_version, revision, columns, rows } } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -257,7 +274,7 @@
       "main": [
         [
           {
-            "node": "Read Published Revision",
+            "node": "Validate Request",
             "type": "main",
             "index": 0
           }
@@ -360,6 +377,17 @@
         [
           {
             "node": "Validate Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Request": {
+      "main": [
+        [
+          {
+            "node": "Read Published Revision",
             "type": "main",
             "index": 0
           }

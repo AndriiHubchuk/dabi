@@ -10,7 +10,7 @@ Built the n8n image and started it in an isolated Docker container with fresh st
 
 ## Repository layout
 
-Validated both Compose configurations and the mount from `lab/workflows/`. Regenerated all three workbooks under `lab/fixtures/` and checked the PowerShell scripts and workflow JSON. The browser and n8n checks below record the original layout and fixed-table implementation.
+Validated both Compose configurations and the workflow mount (then `lab/workflows/`, now `services/n8n/workflows/`). Regenerated all three workbooks under `lab/fixtures/` and checked the PowerShell scripts and workflow JSON. The browser and n8n checks below record the original layout and fixed-table implementation.
 
 ## Original integration lab
 

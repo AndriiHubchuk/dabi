@@ -11,7 +11,8 @@ Collect data from sources supported by n8n and publish it to PostgreSQL for anal
 | [compose.yaml](compose.yaml) and [.env.example](.env.example) | Shared service definitions and deployment settings |
 | [services/n8n/](services/n8n/) | n8n startup and one-time example workflow import |
 | [services/postgres/](services/postgres/) | Database bootstrap SQL and the snapshot import contract |
-| [lab/](lab/README.md) | Optional Excel lab with its own Compose overlay, environment template, workflows, fixture generator, and verification record |
+| [services/n8n/workflows/](services/n8n/workflows/) | Shared n8n workflows for scheduled and webhook imports |
+| [lab/](lab/README.md) | Optional Excel lab with its own Compose overlay, environment template, fixture generator, and verification record |
 
 ## Start the services
 
@@ -61,11 +62,13 @@ Image and release sources checked on 2026-11-20.
 | PostgreSQL | `postgres:19.0-trixie` | [19.0 release](https://www.postgresql.org/about/news/postgresql-19-released-3449/), [Official image manifest](https://github.com/docker-library/official-images/blob/master/library/postgres), [Metabase connector version support](https://www.metabase.com/docs/latest/databases/connections/postgresql) |
 | Metabase | `metabase/metabase:v0.65.6.2` | [OSS image tags](https://hub.docker.com/r/metabase/metabase/tags), [65.6 release](https://github.com/metabase/metabase/releases/tag/v0.65.6) |
 
-The n8n image imports the example workflows from `lab/workflows/` on the first startup of each n8n state volume. PostgreSQL and Metabase use upstream images directly.
+The n8n image imports the example workflows from `services/n8n/workflows/` on the first startup of each n8n state volume. PostgreSQL and Metabase use upstream images directly.
 
 ## Configure an import
 
 The first startup adds three unpublished examples that import CSV or XLSX from Nextcloud. Existing workflows with those IDs retain their settings. The [lab Compose configuration](lab/README.md) starts the Nextcloud service that these examples use.
+
+The templates take connection and source configuration as inputs, including `nextcloud_url`, the WebDAV path, and destination table. See the [workflow input contract](services/n8n/workflows/README.md) for direct calls and trigger adapter configuration. No lab account or file is preconfigured.
 
 1. In n8n, build a workflow with a schedule or an authenticated webhook. Retrieve data using the credentials and nodes required by your source, then parse and validate the rows.
 2. Add a **Postgres → Execute Query** node with credentials from `ANALYTICS_WRITER_USER` and `ANALYTICS_WRITER_PASSWORD`. Use host `postgres`, port `5432`, and the database in `ANALYTICS_DB`. Set the query to `SELECT * FROM data.publish_snapshot($1::text, $2::jsonb)`. For an input item with `target_table` and a parsed `rows` array, set **Query Parameters** to `={{ [$json.target_table, JSON.stringify($json.rows)] }}`.

@@ -71,4 +71,6 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 Data Bridge (`dabi`) collects data from any source supported by an n8n workflow and publishes it to PostgreSQL for analysis in Metabase. Each workflow handles source-specific retrieval, parsing, and validation. PostgreSQL tracks the latest published snapshot per destination table in the `data` schema.
 
-The root Compose file runs n8n, PostgreSQL, and Metabase. Shared service files live under `services/`. The lab Compose overlay adds Nextcloud for the CSV and XLSX examples in `lab/`, alongside the sample workflows, fixtures, and setup guide. n8n seeds the sample workflows once per state volume as unpublished workflows.
+The root Compose file runs n8n, PostgreSQL, and Metabase. Shared service files live under `services/`, and shared n8n workflows live under `services/n8n/workflows/`. The lab Compose overlay adds Nextcloud for the CSV and XLSX examples; its fixtures and setup guide live in `lab/`. n8n seeds the shared workflows once per state volume as unpublished workflows.
+
+Workflow templates take deployment settings as inputs; keep lab URLs, accounts, paths, and destination names in lab configuration and documentation. The workflow README defines the input contract. Credentials stay in n8n.

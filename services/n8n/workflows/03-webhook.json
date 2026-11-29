@@ -4,7 +4,7 @@
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "sales",
+        "path": "nextcloud-import",
         "authentication": "headerAuth",
         "responseMode": "onReceived",
         "options": {}
@@ -24,9 +24,15 @@
         "assignments": {
           "assignments": [
             {
+              "id": "7fa002f6-f515-49fd-8777-1df34adea381",
+              "name": "nextcloud_url",
+              "value": "={{ $json.nextcloud_url ?? \"\" }}",
+              "type": "string"
+            },
+            {
               "id": "7fa002f6-f515-49fd-8777-1df34adea37c",
               "name": "file_name",
-              "value": "sales.xlsx",
+              "value": "={{ $json.file_name ?? \"\" }}",
               "type": "string"
             },
             {
@@ -38,31 +44,31 @@
             {
               "id": "8938d5f0-71e6-478e-9cca-000000000012",
               "name": "source_folder",
-              "value": "/remote.php/dav/files/bridge_reader/Import%20Lab",
+              "value": "={{ $json.source_folder ?? \"\" }}",
               "type": "string"
             },
             {
               "id": "8938d5f0-71e6-478e-9cca-000000000013",
               "name": "event_folder",
-              "value": "/bridge_owner/files/Import Lab",
+              "value": "={{ $json.event_folder ?? \"\" }}",
               "type": "string"
             },
             {
               "id": "420fe8a7-b7fe-407f-b3f8-0bed53e74a93",
               "name": "target_table",
-              "value": "orders",
+              "value": "={{ $json.target_table ?? \"\" }}",
               "type": "string"
             },
             {
               "id": "7fa002f6-f515-49fd-8777-1df34adea373",
               "name": "csv_delimiter",
-              "value": ";",
+              "value": "={{ $json.csv_delimiter ?? \";\" }}",
               "type": "string"
             },
             {
               "id": "7fa002f6-f515-49fd-8777-1df34adea374",
               "name": "sheet_name",
-              "value": "",
+              "value": "={{ $json.sheet_name ?? \"\" }}",
               "type": "string"
             }
           ]
@@ -90,7 +96,7 @@
           "conditions": [
             {
               "id": "8938d5f1-71e6-478e-9cca-000000000014",
-              "leftValue": "={{ ['OCP\\\\Files\\\\Events\\\\Node\\\\NodeCreatedEvent', 'OCP\\\\Files\\\\Events\\\\Node\\\\NodeWrittenEvent'].includes($json.body?.event?.class) && $json.body?.event?.node?.path === ($json.event_folder + '/' + $json.file_name) || $json.body?.event?.class === 'OCP\\\\Files\\\\Events\\\\Node\\\\NodeRenamedEvent' && $json.body?.event?.target?.path === ($json.event_folder + '/' + $json.file_name) }}",
+              "leftValue": "={{ (() => { if (!$json.event_folder || !$json.file_name) throw new Error('event_folder and file_name are required'); const event = $json.body?.event; const prefix = 'OCP\\\\Files\\\\Events\\\\Node\\\\Node'; return (['CreatedEvent', 'WrittenEvent'].some(kind => event?.class === prefix + kind) && event?.node?.path === $json.event_folder + '/' + $json.file_name) || (event?.class === prefix + 'RenamedEvent' && event?.target?.path === $json.event_folder + '/' + $json.file_name); })() }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -128,10 +134,20 @@
             "source_path": "={{ $json.source_folder + '/' + encodeURIComponent($json.file_name) }}",
             "target_table": "={{ $json.target_table }}",
             "csv_delimiter": "={{ $json.csv_delimiter }}",
-            "sheet_name": "={{ $json.sheet_name }}"
+            "sheet_name": "={{ $json.sheet_name }}",
+            "nextcloud_url": "={{ $json.nextcloud_url }}"
           },
           "matchingColumns": [],
           "schema": [
+            {
+              "id": "nextcloud_url",
+              "displayName": "nextcloud_url",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": false,
+              "type": "string"
+            },
             {
               "id": "trigger_name",
               "displayName": "trigger_name",
@@ -193,6 +209,54 @@
       ],
       "id": "8938d5f0-71e6-478e-9cca-000000000016",
       "name": "Run Shared Import"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "nextcloud_url",
+              "type": "string"
+            },
+            {
+              "name": "file_name",
+              "type": "string"
+            },
+            {
+              "name": "source_folder",
+              "type": "string"
+            },
+            {
+              "name": "event_folder",
+              "type": "string"
+            },
+            {
+              "name": "target_table",
+              "type": "string"
+            },
+            {
+              "name": "csv_delimiter",
+              "type": "string"
+            },
+            {
+              "name": "sheet_name",
+              "type": "string"
+            },
+            {
+              "name": "body",
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        -200
+      ],
+      "id": "7fa002f6-f515-49fd-8777-1df34adea383",
+      "name": "Configured Request"
     }
   ],
   "connections": {
@@ -223,6 +287,17 @@
         [
           {
             "node": "Run Shared Import",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configured Request": {
+      "main": [
+        [
+          {
+            "node": "Configure Source",
             "type": "main",
             "index": 0
           }

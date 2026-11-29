@@ -16,7 +16,7 @@ services:
       NODE_FUNCTION_ALLOW_BUILTIN: crypto
     volumes:
       - n8n_state:/home/node/.n8n
-      - ./lab/workflows:/workflows:ro
+      - ./services/n8n/workflows:/workflows:ro
     depends_on:
       postgres:
         condition: service_healthy
